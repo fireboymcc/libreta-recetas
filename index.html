@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Libreta de Recetas Cookidoo · Thermomix</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Recetas" />
+  <meta name="theme-color" content="#009a3d" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            thermo: {
+              50: '#eefaf2',
+              100: '#d5f3df',
+              200: '#aee6c2',
+              500: '#00a843',
+              600: '#009a3d',
+              700: '#007d31',
+              800: '#046329',
+            },
+            paper: {
+              50: '#fcfbf8',
+              100: '#f7f4ed',
+              200: '#ebe5d8',
+              300: '#dcd3c0',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estética sutil de libreta y scrollbars limpios */
+    body {
+      background-color: #f7f4ed;
+      color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .notebook-shadow {
+      box-shadow: 0 4px 20px -2px rgba(60, 50, 30, 0.07), 0 1px 4px -1px rgba(60, 50, 30, 0.04);
+    }
+    .custom-checkbox:checked {
+      background-color: #009a3d;
+      border-color: #009a3d;
+    }
+    /* Animación suave para toast y modales */
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: fadeInScale 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-thermo-100 selection:text-thermo-800">
+
+  <!-- Barra superior móvil y escritorio -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-paper-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Botón menú móvil -->
+        <button id="btn-mobile-menu" type="button" aria-label="Abrir índice de recetas"
+          class="lg:hidden p-2.5 rounded-xl text-gray-600 hover:bg-paper-100 active:bg-paper-200 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+
+        <!-- Logo / Título -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-thermo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base sm:text-lg font-bold text-gray-900 leading-tight truncate">Libreta Cookidoo</h1>
+            <p class="text-xs text-gray-500 hidden sm:block">Recetas Thermomix · Lista para WhatsApp</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones rápidas superiores -->
+      <div class="flex items-center gap-2">
+        <button id="sync-status" type="button" title="Libreta familiar"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition">
+          <span class="w-2 h-2 rounded-full bg-gray-300"></span><em class="not-italic hidden sm:inline">Solo este celular</em>
+        </button>
+        <button id="btn-open-importer-top" type="button"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-thermo-700 bg-thermo-50 hover:bg-thermo-100 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+          Pegar de Cookidoo
+        </button>
+
+        <button id="btn-open-cart-top" type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700 active:scale-[0.99] transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+          </svg>
+          <span class="hidden xs:inline">Encargar</span>
+          <span id="badge-cart-top" class="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1.5 text-xs font-bold rounded-full bg-white text-thermo-700">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 pb-28 flex gap-6 relative">
+
+    <!-- Overlay móvil para sidebar -->
+    <div id="mobile-sidebar-overlay" class="fixed inset-0 bg-black/40 z-40 hidden lg:hidden backdrop-blur-[1px]"></div>
+
+    <!-- Barra lateral: Índice de Recetas -->
+    <aside id="sidebar"
+      class="fixed lg:static inset-y-0 left-0 z-50 w-80 max-w-[85vw] lg:w-72 xl:w-80 shrink-0 bg-paper-50 lg:bg-transparent transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out flex flex-col lg:block">
+      <div class="h-full lg:h-auto lg:sticky lg:top-20 bg-white rounded-none lg:rounded-2xl border-r lg:border border-paper-200 notebook-shadow flex flex-col max-h-screen lg:max-h-[calc(100vh-7rem)]">
+        
+        <!-- Cabecera sidebar -->
+        <div class="p-4 border-b border-paper-200 flex items-center justify-between gap-2">
+          <h2 class="font-bold text-gray-800 text-sm uppercase tracking-wider">Mis Recetas</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-new-recipe" type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-thermo-600 text-white hover:bg-thermo-700 transition shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              Nueva
+            </button>
+            <button id="btn-close-sidebar" type="button" aria-label="Cerrar índice"
+              class="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-paper-100">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Buscador -->
+        <div class="p-3 border-b border-paper-100">
+          <div class="relative">
+            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="input-search" type="text" placeholder="Buscar receta o ingrediente..."
+              class="w-full pl-9 pr-3 py-2 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500 transition" />
+          </div>
+        </div>
+
+        <!-- Lista de recetas -->
+        <div id="recipe-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+          <!-- Renderizado dinámico -->
+        </div>
+
+        <!-- Pie del sidebar: Respaldo JSON -->
+        <div class="p-3 border-t border-paper-200 bg-paper-50/70 rounded-b-none lg:rounded-b-2xl flex items-center justify-between gap-2 text-xs text-gray-500">
+          <span class="truncate">Guardado automático</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-export-json" type="button" title="Exportar respaldo JSON"
+              class="px-2 py-1 rounded-lg hover:bg-paper-200/70 text-gray-600 font-medium transition">
+              Exportar
+            </button>
+            <label for="input-import-json" title="Importar respaldo JSON"
+              class="px-2 py-1 rounded-lg hover:bg-paper-200/70 text-gray-600 font-medium transition cursor-pointer">
+              Importar
+            </label>
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Área principal: Receta activa -->
+    <main id="main-content" class="flex-1 min-w-0">
+      <!-- Renderizado dinámico -->
+    </main>
+  </div>
+
+  <!-- Barra flotante inferior de Lista para encargar -->
+  <div id="floating-cart-bar"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-2xl transition-all duration-200">
+    <div class="bg-gray-900 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between gap-3 border border-gray-800">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-thermo-600 flex items-center justify-center shrink-0 font-bold text-base" id="floating-cart-count">
+          0
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold truncate">Lista para encargar</p>
+          <p class="text-xs text-gray-300 truncate" id="floating-cart-subtitle">Marca los ingredientes que te faltan</p>
+        </div>
+      </div>
+      <button id="btn-open-cart-floating" type="button"
+        class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-thermo-500 hover:bg-thermo-600 text-white text-sm font-semibold transition active:scale-[0.98]">
+        <span>Ver y enviar</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Lista para encargar (WhatsApp) -->
+  <div id="modal-cart" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-thermo-100 text-thermo-700 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-gray-900 text-base">Lista para encargar</h3>
+            <p class="text-xs text-gray-500" id="cart-modal-count-label">0 artículos seleccionados</p>
+          </div>
+        </div>
+        <button id="btn-close-cart" type="button" aria-label="Cerrar lista"
+          class="p-2 rounded-xl text-gray-500 hover:bg-paper-200/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <!-- Agregar artículo extra -->
+        <form id="form-extra-item" class="flex gap-2">
+          <input id="input-extra-item" type="text" placeholder="Agregar algo extra (ej. Pan, servilletas, leche)..."
+            class="flex-1 px-3.5 py-2.5 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+          <button type="submit"
+            class="px-4 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800 transition shrink-0">
+            + Añadir
+          </button>
+        </form>
+
+        <!-- Artículos seleccionados (resumen interactivo) -->
+        <div id="cart-items-container" class="space-y-3">
+          <!-- Renderizado dinámico -->
+        </div>
+
+        <!-- Opciones de WhatsApp -->
+        <div class="bg-paper-50 border border-paper-200 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+              <input id="check-include-recipes" type="checkbox" class="w-4 h-4 rounded text-thermo-600 focus:ring-thermo-500 accent-thermo-600" />
+              <span>Incluir nombre de las recetas en el mensaje</span>
+            </label>
+            <button id="btn-clear-all-cart" type="button"
+              class="text-xs font-medium text-red-600 hover:text-red-700 hover:underline">
+              Vaciar toda la lista
+            </button>
+          </div>
+
+          <div>
+            <label for="input-whatsapp-phone" class="block text-xs font-medium text-gray-600 mb-1">
+              Número de WhatsApp destino (opcional, con código de país sin "+")
+            </label>
+            <input id="input-whatsapp-phone" type="tel" placeholder="Ej. 5212291234567 (déjalo vacío para elegir contacto)"
+              class="w-full px-3.5 py-2 text-sm bg-white border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+          </div>
+
+          <!-- Vista previa exacta del mensaje -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Vista previa del mensaje</span>
+              <span class="text-[11px] text-gray-400">Formato WhatsApp</span>
+            </div>
+            <pre id="whatsapp-preview"
+              class="w-full p-3.5 rounded-xl bg-[#e7ffdb] border border-[#cdebb8] text-gray-800 text-xs sm:text-sm font-sans whitespace-pre-wrap break-words max-h-52 overflow-y-auto leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-4 border-t border-paper-200 bg-white flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-copy-whatsapp" type="button"
+          class="sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-paper-300 bg-paper-50 hover:bg-paper-100 text-gray-800 text-sm font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          Copiar mensaje
+        </button>
+        <button id="btn-send-whatsapp" type="button"
+          class="sm:flex-[1.5] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-thermo-600 hover:bg-thermo-700 text-white text-sm font-semibold shadow-sm transition active:scale-[0.99]">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12.031 2C6.506 2 2.01 6.495 2.01 12.02c0 1.763.46 3.483 1.335 5.002L2 22l5.115-1.341a9.975 9.975 0 004.916 1.292h.004c5.524 0 10.02-4.496 10.02-10.021 0-2.677-1.043-5.194-2.936-7.087A9.956 9.956 0 0012.031 2zm5.834 14.234c-.246.693-1.434 1.326-1.99 1.409-.513.076-1.179.108-1.903-.122-.441-.14-1.009-.33-1.737-.644-3.055-1.318-5.05-4.399-5.202-4.602-.152-.203-1.242-1.652-1.242-3.151 0-1.499.785-2.236 1.064-2.541.279-.305.609-.381.812-.381.203 0 .406.002.584.011.187.009.438-.071.685.524.254.61.863 2.109.939 2.261.076.152.127.33.025.533-.102.203-.152.33-.305.508-.152.178-.321.397-.457.533-.152.152-.311.318-.133.623.178.305.79 1.304 1.696 2.112 1.166 1.04 2.149 1.363 2.454 1.515.305.152.482.127.66-.076.178-.203.761-.889.964-1.194.203-.305.406-.254.685-.152.279.102 1.777.838 2.082.99.305.152.508.229.584.356.076.127.076.737-.17 1.43z"/>
+          </svg>
+          Enviar por WhatsApp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Importador rápido desde Cookidoo -->
+  <div id="modal-importer" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
+      <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50">
+        <div>
+          <h3 class="font-bold text-gray-900 text-base">Importar desde Cookidoo</h3>
+          <p class="text-xs text-gray-500">Pega la lista de ingredientes copiada de Cookidoo</p>
+        </div>
+        <button id="btn-close-importer" type="button" aria-label="Cerrar importador"
+          class="p-2 rounded-xl text-gray-500 hover:bg-paper-200/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="importer-title" class="block text-xs font-semibold text-gray-600 mb-1">Nombre de la receta</label>
+            <input id="importer-title" type="text" placeholder="Ej. Lasaña boloñesa"
+              class="w-full px-3 py-2 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+          </div>
+          <div>
+            <label for="importer-mode" class="block text-xs font-semibold text-gray-600 mb-1">Destino</label>
+            <select id="importer-mode"
+              class="w-full px-3 py-2 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500">
+              <option value="new">Crear como receta nueva</option>
+              <option value="append">Añadir a la receta actual</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="importer-text" class="block text-xs font-semibold text-gray-600 mb-1">
+            Texto copiado (categorías en MAYÚSCULAS e ingredientes debajo)
+          </label>
+          <textarea id="importer-text" rows="8"
+            placeholder="Ejemplo:&#10;ACEITES Y GRASAS&#10;  2 oz extra virgin olive oil&#10;CARNE&#10;  4 chicken breast fillets"
+            class="w-full p-3 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500 font-mono"></textarea>
+        </div>
+
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-thermo-50 border border-thermo-200/70 cursor-pointer select-none">
+          <input id="importer-convert-metric" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded accent-thermo-600" />
+          <div class="text-xs text-thermo-800">
+            <span class="font-semibold block">Convertir medidas imperiales a sistema métrico</span>
+            <span class="text-thermo-700/90">Convierte automáticamente oz, lb, tsp, tbsp y cup a gramos o mililitros.</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="px-5 py-4 border-t border-paper-200 bg-white flex justify-end gap-2.5">
+        <button id="btn-cancel-importer" type="button"
+          class="px-4 py-2.5 rounded-xl border border-paper-300 text-gray-700 text-sm font-medium hover:bg-paper-100 transition">
+          Cancelar
+        </button>
+        <button id="btn-run-importer" type="button"
+          class="px-5 py-2.5 rounded-xl bg-thermo-600 hover:bg-thermo-700 text-white text-sm font-semibold shadow-sm transition">
+          Importar ingredientes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmación genérica (sin usar confirm()) -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4 animate-modal">
+      <div>
+        <h3 id="confirm-title" class="font-bold text-gray-900 text-base">Confirmar acción</h3>
+        <p id="confirm-message" class="text-sm text-gray-600 mt-1"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button"
+          class="px-4 py-2 rounded-xl border border-paper-300 text-gray-700 text-sm font-medium hover:bg-paper-100 transition">
+          Cancelar
+        </button>
+        <button id="btn-confirm-ok" type="button"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificaciones -->
+  <!-- Modal: libreta familiar compartida -->
+  <div id="modal-sync" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-gray-900">Libreta familiar</h2>
+        <button id="btn-close-sync" type="button" class="p-2 rounded-xl text-gray-500 hover:bg-gray-100" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="text-sm text-gray-600">Usen el mismo código en ambos celulares para compartir recetas y la lista para encargar. Los cambios aparecen en el otro celular en unos segundos.</p>
+      <p id="sync-disabled-note" class="hidden text-sm text-amber-700 bg-amber-50 rounded-xl p-3">La sincronización todavía no está configurada en esta copia de la app.</p>
+      <label class="block">
+        <span class="text-xs font-semibold text-gray-500 uppercase">Código familiar</span>
+        <input id="input-family-code" type="text" autocomplete="off" class="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-thermo-500 focus:ring-thermo-500" placeholder="familia-xxxxxxxx" />
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-new-family" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200">Generar código</button>
+        <button id="btn-save-family" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700">Guardar y conectar</button>
+        <button id="btn-share-family" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-thermo-700 bg-thermo-50 hover:bg-thermo-100">Enviar enlace por WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * Libreta de Recetas Cookidoo (Thermomix)
+     * Aplicación de un solo archivo con persistencia en localStorage,
+     * edición completa, importador con conversor métrico y envío a WhatsApp.
+     */
+
+    const STORAGE_KEY = 'cookidoo_notebook_v1';
+
+    // Generador de IDs únicos sencillos
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // Receta precargada solicitada (Pollo a la Parmesana)
+    function createDefaultRecipe() {
+      return {
+        id: 'rec_pollo_parmesana',
+        title: 'Pollo a la Parmesana',
+        servings: '4 porciones',
+        notes: 'Receta de Cookidoo traducida al español y convertida a sistema métrico. Ideal para acompañar con la pasta cocida y albahaca fresca al final.',
+        updatedAt: Date.now(),
+        categories: [
+          {
+            id: 'cat_aceites',
+            name: 'ACEITES Y GRASAS',
+            items: [
+              { id: 'item_1', text: '60 ml de aceite de oliva extra virgen' },
+              { id: 'item_2', text: 'Aceite vegetal' }
+            ]
+          },
+          {
+            id: 'cat_carne',
+            name: 'CARNE',
+            items: [
+              { id: 'item_3', text: '4 filetes de pechuga de pollo, sin hueso y sin piel' }
+            ]
+          },
+          {
+            id: 'cat_cereales',
+            name: 'CEREALES Y LEGUMBRES SECAS',
+            items: [
+              { id: 'item_4', text: '85 g de harina de trigo (todo uso)' }
+            ]
+          },
+          {
+            id: 'cat_conservas',
+            name: 'CONSERVAS',
+            items: [
+              { id: 'item_5', text: '795 g (aprox. 800 g) de tomates en cubos enlatados' }
+            ]
+          },
+          {
+            id: 'cat_especias',
+            name: 'ESPECIAS Y CONDIMENTOS',
+            items: [
+              { id: 'item_6', text: '¼ de cucharadita (1.25 ml) de pimienta negra molida' },
+              { id: 'item_7', text: '1 cucharadita (5 ml) de sal' }
+            ]
+          },
+          {
+            id: 'cat_reposteria',
+            name: 'INGREDIENTES DE REPOSTERÍA, AZÚCAR, FRUTOS SECOS Y SEMILLAS',
+            items: [
+              { id: 'item_8', text: '1 cucharada (15 ml / aprox. 12 g) de azúcar' }
+            ]
+          },
+          {
+            id: 'cat_lacteos',
+            name: 'LÁCTEOS, INCL. MANTEQUILLA',
+            items: [
+              { id: 'item_9', text: '4 rebanadas de queso mozzarella' },
+              { id: 'item_10', text: '115 g de queso parmesano' }
+            ]
+          },
+          {
+            id: 'cat_verduras',
+            name: 'VERDURA Y HIERBAS FRESCAS',
+            items: [
+              { id: 'item_11', text: '20 hojas de albahaca fresca' },
+              { id: 'item_12', text: '3 dientes de ajo' }
+            ]
+          },
+          {
+            id: 'cat_otros',
+            name: 'OTROS',
+            items: [
+              { id: 'item_13', text: 'Pasta cocida' },
+              { id: 'item_14', text: '2 huevos grandes' },
+              { id: 'item_15', text: '115 g de pan molido panko' }
+            ]
+          }
+        ]
+      };
+    }
+
+    // Estado global de la aplicación
+    let state = {
+      recipes: [],
+      activeRecipeId: null,
+      selectedItems: {}, // { [itemId]: true }
+      extraItems: [],    // [{ id, text }]
+      whatsappPhone: '',
+      includeRecipeNames: true,
+      editMode: false,
+      searchQuery: ''
+    };
+
+    // Cargar estado desde localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.recipes) && parsed.recipes.length > 0) {
+            state.recipes = parsed.recipes;
+            state.activeRecipeId = parsed.activeRecipeId || parsed.recipes[0].id;
+            state.selectedItems = parsed.selectedItems || {};
+            state.extraItems = Array.isArray(parsed.extraItems) ? parsed.extraItems : [];
+            state.whatsappPhone = parsed.whatsappPhone || '';
+            state.includeRecipeNames = typeof parsed.includeRecipeNames === 'boolean' ? parsed.includeRecipeNames : true;
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Error al cargar localStorage:', err);
+      }
+      // Estado inicial por defecto
+      const def = createDefaultRecipe();
+      state.recipes = [def];
+      state.activeRecipeId = def.id;
+      saveState();
+    }
+
+    // Guardar estado en localStorage
+    function saveState() {
+      try {
+        const payload = {
+          recipes: state.recipes,
+          activeRecipeId: state.activeRecipeId,
+          selectedItems: state.selectedItems,
+          extraItems: state.extraItems,
+          whatsappPhone: state.whatsappPhone,
+          includeRecipeNames: state.includeRecipeNames
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        schedulePush();
+      } catch (err) {
+        console.error('Error al guardar localStorage:', err);
+      }
+    }
+
+
+    /* ===================== SINCRONIZACIÓN FAMILIAR ===================== */
+    // Datos compartidos entre celulares mediante Supabase (funciones RPC).
+    const SYNC_URL = 'https://nyyjuhvgipwgxxquemoh.supabase.co';
+    const SYNC_KEY = 'sb_publishable_owzp3niNRqxbDHhd_oNlSg_Bj6OoxXa';
+    const FAMILY_KEY = 'cookidoo_family_code';
+    const REV_KEY = 'cookidoo_sync_rev';
+    const SYNC_ENABLED = !SYNC_URL.startsWith('__');
+    let syncRev = Number(localStorage.getItem(REV_KEY) || 0);
+    let syncPushTimer = null;
+    let syncPending = false;
+    let syncApplying = false;
+    let syncStatus = 'local';
+
+    function getFamilyCode() {
+      const fromUrl = new URLSearchParams(location.search).get('familia');
+      if (fromUrl) {
+        localStorage.setItem(FAMILY_KEY, fromUrl.trim());
+        history.replaceState(null, '', location.pathname);
+      }
+      return (localStorage.getItem(FAMILY_KEY) || '').trim();
+    }
+
+    function sharedPayload() {
+      return {
+        recipes: state.recipes,
+        selectedItems: state.selectedItems,
+        extraItems: state.extraItems,
+        whatsappPhone: state.whatsappPhone,
+        includeRecipeNames: state.includeRecipeNames
+      };
+    }
+
+    function setSyncStatus(s) {
+      syncStatus = s;
+      const el = document.getElementById('sync-status');
+      if (!el) return;
+      const map = {
+        local: ['bg-gray-300', 'Solo este celular'],
+        ok: ['bg-thermo-500', 'Sincronizado'],
+        saving: ['bg-amber-400', 'Guardando…'],
+        offline: ['bg-red-500', 'Sin conexión']
+      };
+      const [color, label] = map[s] || map.local;
+      el.querySelector('span').className = 'w-2 h-2 rounded-full ' + color;
+      el.querySelector('em').textContent = label;
+    }
+
+    async function rpc(fn, body) {
+      const res = await fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, {
+        method: 'POST',
+        headers: { apikey: SYNC_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`${fn} ${res.status}`);
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : null;
+    }
+
+    function mergeRecipes(localList, remoteList) {
+      const byId = new Map();
+      [...remoteList, ...localList].forEach(r => {
+        const prev = byId.get(r.id);
+        if (!prev || (r.updatedAt || 0) > (prev.updatedAt || 0)) byId.set(r.id, r);
+      });
+      return [...byId.values()];
+    }
+
+    function applyRemote(data, rev, merge) {
+      syncApplying = true;
+      state.recipes = merge ? mergeRecipes(state.recipes, data.recipes || []) : (data.recipes || state.recipes);
+      state.selectedItems = merge ? { ...data.selectedItems, ...state.selectedItems } : (data.selectedItems || {});
+      if (merge) {
+        const ids = new Set((data.extraItems || []).map(x => x.id));
+        state.extraItems = [...(data.extraItems || []), ...state.extraItems.filter(x => !ids.has(x.id))];
+      } else {
+        state.extraItems = data.extraItems || [];
+      }
+      state.whatsappPhone = data.whatsappPhone ?? state.whatsappPhone;
+      state.includeRecipeNames = data.includeRecipeNames ?? state.includeRecipeNames;
+      if (!state.recipes.find(r => r.id === state.activeRecipeId)) {
+        state.activeRecipeId = state.recipes[0] ? state.recipes[0].id : null;
+      }
+      syncRev = rev;
+      localStorage.setItem(REV_KEY, String(rev));
+      saveState();
+      syncApplying = false;
+      renderSidebar();
+      if (!state.editMode) renderMainRecipe();
+      updateCartBadges();
+      const cart = document.getElementById('modal-cart');
+      if (cart && !cart.classList.contains('hidden')) renderCartModal();
+    }
+
+    function schedulePush() {
+      if (!SYNC_ENABLED || syncApplying || !getFamilyCode()) return;
+      syncPending = true;
+      setSyncStatus('saving');
+      clearTimeout(syncPushTimer);
+      syncPushTimer = setTimeout(pushNow, 700);
+    }
+
+    async function pushNow() {
+      const code = getFamilyCode();
+      if (!code) return;
+      const rev = Date.now();
+      try {
+        await rpc('guardar_libreta', { codigo: code, datos: sharedPayload(), rev });
+        syncRev = rev;
+        localStorage.setItem(REV_KEY, String(rev));
+        syncPending = false;
+        setSyncStatus('ok');
+      } catch (err) {
+        console.error('Sync push:', err);
+        setSyncStatus('offline');
+        clearTimeout(syncPushTimer);
+        syncPushTimer = setTimeout(pushNow, 5000);
+      }
+    }
+
+    async function pullNow(first = false) {
+      const code = getFamilyCode();
+      if (!SYNC_ENABLED || !code || syncPending) return;
+      try {
+        const row = await rpc('leer_libreta', { codigo: code });
+        const r = Array.isArray(row) ? row[0] : row;
+        if (!r || !r.datos) {
+          if (first) schedulePush();
+          else setSyncStatus('ok');
+          return;
+        }
+        const remoteRev = Number(r.rev || 0);
+        if (first) {
+          applyRemote(r.datos, remoteRev, true);
+          schedulePush();
+        } else if (remoteRev > syncRev && !(state.editMode)) {
+          applyRemote(r.datos, remoteRev, false);
+          setSyncStatus('ok');
+        } else {
+          setSyncStatus('ok');
+        }
+      } catch (err) {
+        console.error('Sync pull:', err);
+        setSyncStatus('offline');
+      }
+    }
+
+    function openSyncModal() {
+      const m = document.getElementById('modal-sync');
+      document.getElementById('input-family-code').value = getFamilyCode();
+      document.getElementById('sync-disabled-note').classList.toggle('hidden', SYNC_ENABLED);
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeSyncModal() {
+      const m = document.getElementById('modal-sync');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function familyLink() {
+      return `${location.origin}${location.pathname}?familia=${encodeURIComponent(getFamilyCode())}`;
+    }
+
+    function initSync() {
+      document.getElementById('sync-status').addEventListener('click', openSyncModal);
+      document.getElementById('btn-close-sync').addEventListener('click', closeSyncModal);
+      document.getElementById('modal-sync').addEventListener('click', (e) => { if (e.target.id === 'modal-sync') closeSyncModal(); });
+      document.getElementById('btn-new-family').addEventListener('click', () => {
+        const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        const rnd = crypto.getRandomValues(new Uint8Array(28));
+        const code = 'familia-' + Array.from(rnd, b => abc[b % abc.length]).join('');
+        document.getElementById('input-family-code').value = code;
+      });
+      document.getElementById('btn-save-family').addEventListener('click', () => {
+        const code = document.getElementById('input-family-code').value.trim();
+        if (code.length < 24) { showToast('El código debe tener al menos 24 caracteres', 'error'); return; }
+        localStorage.setItem(FAMILY_KEY, code);
+        syncRev = 0;
+        closeSyncModal();
+        showToast('Libreta familiar conectada');
+        pullNow(true);
+      });
+      document.getElementById('btn-share-family').addEventListener('click', () => {
+        if (!getFamilyCode()) { showToast('Primero guarda un código familiar', 'error'); return; }
+        const text = `Abre nuestra libreta de recetas compartida: ${familyLink()}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      });
+
+      if (!SYNC_ENABLED || !getFamilyCode()) { setSyncStatus('local'); return; }
+      pullNow(true);
+      setInterval(() => { if (!document.hidden) pullNow(); }, 8000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) pullNow(); });
+      window.addEventListener('online', () => pullNow());
+    }
+    /* =================== FIN SINCRONIZACIÓN FAMILIAR =================== */
+
+    // Obtener receta activa
+    function getActiveRecipe() {
+      return state.recipes.find(r => r.id === state.activeRecipeId) || state.recipes[0] || null;
+    }
+
+    // Escapar HTML para evitar inyecciones al renderizar texto del usuario
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Mostrar notificación Toast
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-600' : 'bg-gray-900';
+      toast.className = `${bg} text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto animate-modal`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-red-200' : 'bg-thermo-500'}"></span>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2600);
+    }
+
+    // Modal de confirmación personalizado
+    let confirmCallback = null;
+    function openConfirm(title, message, okLabel, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('btn-confirm-ok').textContent = okLabel || 'Confirmar';
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    // Contar artículos seleccionados totales (recetas + extras)
+    function getSelectedSummary() {
+      const groupedByCategory = {}; // { [catName]: [{ id, text, recipeTitle }] }
+      const recipeNamesSet = new Set();
+      let totalCount = 0;
+
+      state.recipes.forEach(recipe => {
+        recipe.categories.forEach(cat => {
+          cat.items.forEach(item => {
+            if (state.selectedItems[item.id]) {
+              const catKey = (cat.name || 'OTROS').trim().toUpperCase();
+              if (!groupedByCategory[catKey]) groupedByCategory[catKey] = [];
+              groupedByCategory[catKey].push({
+                id: item.id,
+                text: item.text,
+                recipeTitle: recipe.title,
+                isExtra: false
+              });
+              recipeNamesSet.add(recipe.title);
+              totalCount++;
+            }
+          });
+        });
+      });
+
+      if (state.extraItems.length > 0) {
+        const extraKey = 'EXTRAS';
+        if (!groupedByCategory[extraKey]) groupedByCategory[extraKey] = [];
+        state.extraItems.forEach(extra => {
+          groupedByCategory[extraKey].push({
+            id: extra.id,
+            text: extra.text,
+            recipeTitle: '',
+            isExtra: true
+          });
+          totalCount++;
+        });
+      }
+
+      return {
+        groupedByCategory,
+        recipeNames: Array.from(recipeNamesSet),
+        totalCount
+      };
+    }
+
+    // Construir mensaje formateado para WhatsApp
+    function buildWhatsAppMessage() {
+      const { groupedByCategory, recipeNames, totalCount } = getSelectedSummary();
+      if (totalCount === 0) {
+        return 'No hay ingredientes seleccionados todavía. Marca los ingredientes que te faltan para generar tu lista.';
+      }
+
+      const lines = [];
+      lines.push('🛒 *Lista de compras (Cookidoo)*');
+      if (state.includeRecipeNames && recipeNames.length > 0) {
+        lines.push(`📖 _Recetas: ${recipeNames.join(', ')}_`);
+      }
+      lines.push('');
+
+      Object.keys(groupedByCategory).forEach(catName => {
+        lines.push(`*${catName}*`);
+        groupedByCategory[catName].forEach(entry => {
+          lines.push(`• ${entry.text}`);
+        });
+        lines.push('');
+      });
+
+      return lines.join('\n').trim();
+    }
+
+    // Actualizar contadores de carrito en header y barra flotante
+    function updateCartBadges() {
+      const { totalCount, recipeNames } = getSelectedSummary();
+      document.getElementById('badge-cart-top').textContent = totalCount;
+      document.getElementById('floating-cart-count').textContent = totalCount;
+
+      const subtitle = document.getElementById('floating-cart-subtitle');
+      if (totalCount === 0) {
+        subtitle.textContent = 'Marca los ingredientes que te faltan';
+      } else if (recipeNames.length === 1) {
+        subtitle.textContent = `${totalCount} ${totalCount === 1 ? 'artículo' : 'artículos'} · ${recipeNames[0]}`;
+      } else if (recipeNames.length > 1) {
+        subtitle.textContent = `${totalCount} artículos de ${recipeNames.length} recetas`;
+      } else {
+        subtitle.textContent = `${totalCount} ${totalCount === 1 ? 'artículo extra' : 'artículos extras'}`;
+      }
+    }
+
+    // Renderizar lista lateral de recetas
+    function renderSidebar() {
+      const listEl = document.getElementById('recipe-list');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.recipes.filter(r => {
+        if (!q) return true;
+        if (r.title.toLowerCase().includes(q)) return true;
+        return r.categories.some(c =>
+          c.name.toLowerCase().includes(q) ||
+          c.items.some(i => i.text.toLowerCase().includes(q))
+        );
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 text-center text-sm text-gray-500">
+            No se encontraron recetas con "${escapeHtml(state.searchQuery)}".
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(recipe => {
+        const isActive = recipe.id === state.activeRecipeId;
+        let selectedInRecipe = 0;
+        let totalInRecipe = 0;
+        recipe.categories.forEach(c => {
+          c.items.forEach(i => {
+            totalInRecipe++;
+            if (state.selectedItems[i.id]) selectedInRecipe++;
+          });
+        });
+
+        return `
+          <button type="button" data-select-recipe="${recipe.id}"
+            class="w-full text-left px-3 py-2.5 rounded-xl transition flex items-center justify-between gap-2 ${
+              isActive
+                ? 'bg-thermo-50 text-thermo-800 border border-thermo-200 font-semibold'
+                : 'hover:bg-paper-100 text-gray-700 border border-transparent'
+            }">
+            <div class="min-w-0">
+              <div class="text-sm truncate">${escapeHtml(recipe.title || 'Sin título')}</div>
+              <div class="text-xs ${isActive ? 'text-thermo-700/80' : 'text-gray-400'} mt-0.5">
+                ${totalInRecipe} ${totalInRecipe === 1 ? 'ingrediente' : 'ingredientes'}
+              </div>
+            </div>
+            ${selectedInRecipe > 0 ? `
+              <span title="Ingredientes marcados para encargar"
+                class="shrink-0 inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full text-xs font-bold bg-thermo-600 text-white">
+                ${selectedInRecipe}
+              </span>
+            ` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Renderizar receta activa (Modo Lectura/Selección o Modo Edición)
+    function renderMainRecipe() {
+      const mainEl = document.getElementById('main-content');
+      const recipe = getActiveRecipe();
+
+      if (!recipe) {
+        mainEl.innerHTML = `
+          <div class="bg-white rounded-3xl border border-paper-200 p-10 text-center notebook-shadow">
+            <p class="text-gray-500 mb-4">Tu libreta está vacía.</p>
+            <button id="btn-empty-new" type="button"
+              class="px-5 py-2.5 rounded-xl bg-thermo-600 text-white text-sm font-semibold hover:bg-thermo-700 transition">
+              + Crear primera receta
+            </button>
+          </div>
+        `;
+        const btnEmpty = document.getElementById('btn-empty-new');
+        if (btnEmpty) btnEmpty.addEventListener('click', createNewRecipe);
+        return;
+      }
+
+      // Calcular cuántos ingredientes están seleccionados en esta receta
+      let selectedCount = 0;
+      let totalCount = 0;
+      recipe.categories.forEach(c => {
+        c.items.forEach(i => {
+          totalCount++;
+          if (state.selectedItems[i.id]) selectedCount++;
+        });
+      });
+
+      if (!state.editMode) {
+        // === MODO LECTURA Y SELECCIÓN ===
+        mainEl.innerHTML = `
+          <article class="bg-white rounded-3xl border border-paper-200 notebook-shadow overflow-hidden">
+            <!-- Cabecera de la receta -->
+            <div class="p-5 sm:p-7 border-b border-paper-200 bg-gradient-to-b from-paper-50/90 to-white">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div class="space-y-1.5 min-w-0">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-thermo-50 text-thermo-700 text-xs font-semibold border border-thermo-200/70">
+                    <span>Thermomix · Cookidoo</span>
+                  </div>
+                  <h2 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight break-words">
+                    ${escapeHtml(recipe.title)}
+                  </h2>
+                  ${recipe.servings ? `
+                    <p class="text-sm text-gray-500 flex items-center gap-1.5">
+                      <svg class="w-4 h-4 text-thermo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                      </svg>
+                      <span>${escapeHtml(recipe.servings)}</span>
+                    </p>
+                  ` : ''}
+                </div>
+
+                <!-- Botones de acción de receta -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button id="btn-toggle-edit" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-paper-300 bg-white hover:bg-paper-100 text-gray-700 text-sm font-semibold transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                    </svg>
+                    Editar receta
+                  </button>
+                  <button id="btn-open-importer-recipe" type="button"
+                    class="sm:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-thermo-50 text-thermo-700 text-sm font-semibold hover:bg-thermo-100 transition">
+                    Pegar Cookidoo
+                  </button>
+                </div>
+              </div>
+
+              ${recipe.notes ? `
+                <div class="mt-4 p-3.5 rounded-2xl bg-paper-50 border border-paper-200/80 text-sm text-gray-600 leading-relaxed whitespace-pre-line">
+                  ${escapeHtml(recipe.notes)}
+                </div>
+              ` : ''}
+
+              <!-- Barra de selección rápida -->
+              <div class="mt-5 pt-4 border-t border-paper-200/70 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs sm:text-sm text-gray-600">
+                  Marca los ingredientes que <strong class="text-gray-900">no tienes</strong> para añadirlos a tu lista de WhatsApp:
+                </p>
+                <div class="flex items-center gap-2">
+                  <button id="btn-select-all" type="button"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-thermo-50 text-thermo-700 hover:bg-thermo-100 transition">
+                    Seleccionar todos (${totalCount})
+                  </button>
+                  <button id="btn-clear-recipe-selection" type="button" ${selectedCount === 0 ? 'disabled' : ''}
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-paper-300 text-gray-600 hover:bg-paper-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    Limpiar (${selectedCount})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Categorías e Ingredientes -->
+            <div class="p-5 sm:p-7 space-y-6">
+              ${recipe.categories.length === 0 ? `
+                <div class="text-center py-8 text-gray-500 text-sm">
+                  Esta receta aún no tiene ingredientes. Haz clic en <strong>Editar receta</strong> para agregarlos.
+                </div>
+              ` : recipe.categories.map(cat => `
+                <section class="space-y-2.5">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-thermo-700 flex items-center gap-2 pb-1 border-b border-paper-200">
+                    <span class="w-2 h-2 rounded-full bg-thermo-500"></span>
+                    ${escapeHtml(cat.name)}
+                  </h3>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    ${cat.items.map(item => {
+                      const checked = !!state.selectedItems[item.id];
+                      return `
+                        <label data-item-label="${item.id}"
+                          class="flex items-start gap-3 p-3 rounded-2xl border transition cursor-pointer select-none ${
+                            checked
+                              ? 'bg-thermo-50/80 border-thermo-500/50 shadow-sm'
+                              : 'bg-paper-50/50 border-paper-200/80 hover:bg-paper-100/70'
+                          }">
+                          <input type="checkbox" data-toggle-item="${item.id}" ${checked ? 'checked' : ''}
+                            class="mt-0.5 w-5 h-5 rounded-md border-gray-300 text-thermo-600 focus:ring-thermo-500 accent-thermo-600 shrink-0 cursor-pointer" />
+                          <span class="text-sm sm:text-[15px] leading-snug ${checked ? 'text-thermo-900 font-medium' : 'text-gray-800'}">
+                            ${escapeHtml(item.text)}
+                          </span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </section>
+              `).join('')}
+            </div>
+          </article>
+        `;
+      } else {
+        // === MODO EDICIÓN COMPLETA ===
+        mainEl.innerHTML = `
+          <article class="bg-white rounded-3xl border-2 border-thermo-500/40 notebook-shadow overflow-hidden">
+            <!-- Barra superior de edición -->
+            <div class="px-5 sm:px-7 py-4 bg-thermo-50 border-b border-thermo-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-thermo-600 animate-pulse"></span>
+                <span class="text-sm font-bold text-thermo-800">Editando receta</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-delete-recipe" type="button"
+                  class="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 transition">
+                  Eliminar receta
+                </button>
+                <button id="btn-finish-edit" type="button"
+                  class="px-4 py-2 rounded-xl text-sm font-semibold bg-thermo-600 hover:bg-thermo-700 text-white shadow-sm transition">
+                  Listo
+                </button>
+              </div>
+            </div>
+
+            <!-- Campos generales -->
+            <div class="p-5 sm:p-7 space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-gray-600 mb-1">Título de la receta</label>
+                  <input id="edit-title" type="text" value="${escapeHtml(recipe.title)}"
+                    class="w-full px-3.5 py-2.5 text-base font-semibold bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-600 mb-1">Porciones</label>
+                  <input id="edit-servings" type="text" value="${escapeHtml(recipe.servings || '')}" placeholder="Ej. 4 porciones"
+                    class="w-full px-3.5 py-2.5 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Notas o pasos breves</label>
+                <textarea id="edit-notes" rows="3" placeholder="Anota consejos, tiempos o acompañamientos..."
+                  class="w-full px-3.5 py-2.5 text-sm bg-paper-50 border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500">${escapeHtml(recipe.notes || '')}</textarea>
+              </div>
+
+              <!-- Categorías editables -->
+              <div class="space-y-4 pt-2">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-gray-800 uppercase tracking-wide">Categorías e ingredientes</h3>
+                  <button id="btn-add-category" type="button"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-thermo-50 text-thermo-700 hover:bg-thermo-100 transition">
+                    + Nueva categoría
+                  </button>
+                </div>
+
+                ${recipe.categories.map(cat => `
+                  <div class="p-4 rounded-2xl bg-paper-50 border border-paper-200 space-y-3">
+                    <div class="flex items-center gap-2">
+                      <input type="text" data-edit-cat="${cat.id}" value="${escapeHtml(cat.name)}"
+                        placeholder="NOMBRE DE CATEGORÍA"
+                        class="flex-1 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-white border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500 text-thermo-800" />
+                      <button type="button" data-delete-cat="${cat.id}" title="Eliminar categoría"
+                        class="p-2 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div class="space-y-2">
+                      ${cat.items.map(item => `
+                        <div class="flex items-center gap-2">
+                          <input type="text" data-edit-item="${item.id}" data-cat-id="${cat.id}" value="${escapeHtml(item.text)}"
+                            placeholder="Ej. 100 g de mantequilla"
+                            class="flex-1 px-3 py-2 text-sm bg-white border border-paper-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-thermo-500/30 focus:border-thermo-500" />
+                          <button type="button" data-delete-item="${item.id}" data-cat-id="${cat.id}" title="Eliminar ingrediente"
+                            class="p-2 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                          </button>
+                        </div>
+                      `).join('')}
+                    </div>
+
+                    <button type="button" data-add-item="${cat.id}"
+                      class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium text-thermo-700 hover:bg-thermo-100/70 transition">
+                      + Agregar ingrediente
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      bindMainEvents();
+    }
+
+    // Vincular eventos del área principal
+    function bindMainEvents() {
+      const recipe = getActiveRecipe();
+      if (!recipe) return;
+
+      // Botón editar / finalizar edición
+      const btnEdit = document.getElementById('btn-toggle-edit');
+      if (btnEdit) {
+        btnEdit.addEventListener('click', () => {
+          state.editMode = true;
+          renderMainRecipe();
+        });
+      }
+
+      const btnFinish = document.getElementById('btn-finish-edit');
+      if (btnFinish) {
+        btnFinish.addEventListener('click', () => {
+          state.editMode = false;
+          saveState();
+          renderSidebar();
+          renderMainRecipe();
+          showToast('Cambios guardados');
+        });
+      }
+
+      const btnImporterMobile = document.getElementById('btn-open-importer-recipe');
+      if (btnImporterMobile) {
+        btnImporterMobile.addEventListener('click', openImporterModal);
+      }
+
+      // Checkboxes de ingredientes en modo lectura
+      document.querySelectorAll('[data-toggle-item]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-toggle-item');
+          if (e.target.checked) {
+            state.selectedItems[id] = true;
+          } else {
+            delete state.selectedItems[id];
+          }
+          saveState();
+          updateCartBadges();
+          renderSidebar();
+          // Actualizar estilo visual de la tarjeta sin re-renderizar todo
+          const label = document.querySelector(`[data-item-label="${id}"]`);
+          if (label) {
+            if (e.target.checked) {
+              label.classList.add('bg-thermo-50/80', 'border-thermo-500/50', 'shadow-sm');
+              label.classList.remove('bg-paper-50/50', 'border-paper-200/80');
+            } else {
+              label.classList.remove('bg-thermo-50/80', 'border-thermo-500/50', 'shadow-sm');
+              label.classList.add('bg-paper-50/50', 'border-paper-200/80');
+            }
+          }
+        });
+      });
+
+      // Seleccionar todos los de esta receta
+      const btnSelectAll = document.getElementById('btn-select-all');
+      if (btnSelectAll) {
+        btnSelectAll.addEventListener('click', () => {
+          recipe.categories.forEach(c => c.items.forEach(i => { state.selectedItems[i.id] = true; }));
+          saveState();
+          updateCartBadges();
+          renderSidebar();
+          renderMainRecipe();
+        });
+      }
+
+      // Limpiar selección de esta receta
+      const btnClearSel = document.getElementById('btn-clear-recipe-selection');
+      if (btnClearSel) {
+        btnClearSel.addEventListener('click', () => {
+          recipe.categories.forEach(c => c.items.forEach(i => { delete state.selectedItems[i.id]; }));
+          saveState();
+          updateCartBadges();
+          renderSidebar();
+          renderMainRecipe();
+        });
+      }
+
+      // === Eventos de Modo Edición ===
+      const editTitle = document.getElementById('edit-title');
+      if (editTitle) {
+        editTitle.addEventListener('input', (e) => {
+          recipe.title = e.target.value;
+          recipe.updatedAt = Date.now();
+          saveState();
+          renderSidebar();
+        });
+      }
+
+      const editServings = document.getElementById('edit-servings');
+      if (editServings) {
+        editServings.addEventListener('input', (e) => {
+          recipe.servings = e.target.value;
+          saveState();
+        });
+      }
+
+      const editNotes = document.getElementById('edit-notes');
+      if (editNotes) {
+        editNotes.addEventListener('input', (e) => {
+          recipe.notes = e.target.value;
+          saveState();
+        });
+      }
+
+      // Editar nombre de categoría
+      document.querySelectorAll('[data-edit-cat]').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const catId = e.target.getAttribute('data-edit-cat');
+          const cat = recipe.categories.find(c => c.id === catId);
+          if (cat) {
+            cat.name = e.target.value;
+            saveState();
+          }
+        });
+      });
+
+      // Eliminar categoría
+      document.querySelectorAll('[data-delete-cat]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const catId = e.currentTarget.getAttribute('data-delete-cat');
+          const cat = recipe.categories.find(c => c.id === catId);
+          if (cat) {
+            cat.items.forEach(i => delete state.selectedItems[i.id]);
+            recipe.categories = recipe.categories.filter(c => c.id !== catId);
+            saveState();
+            updateCartBadges();
+            renderSidebar();
+            renderMainRecipe();
+          }
+        });
+      });
+
+      // Agregar categoría
+      const btnAddCat = document.getElementById('btn-add-category');
+      if (btnAddCat) {
+        btnAddCat.addEventListener('click', () => {
+          recipe.categories.push({
+            id: uid('cat'),
+            name: 'NUEVA CATEGORÍA',
+            items: [{ id: uid('item'), text: '' }]
+          });
+          saveState();
+          renderMainRecipe();
+        });
+      }
+
+      // Editar texto de ingrediente
+      document.querySelectorAll('[data-edit-item]').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const itemId = e.target.getAttribute('data-edit-item');
+          const catId = e.target.getAttribute('data-cat-id');
+          const cat = recipe.categories.find(c => c.id === catId);
+          if (cat) {
+            const item = cat.items.find(i => i.id === itemId);
+            if (item) {
+              item.text = e.target.value;
+              saveState();
+            }
+          }
+        });
+      });
+
+      // Eliminar ingrediente
+      document.querySelectorAll('[data-delete-item]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const itemId = e.currentTarget.getAttribute('data-delete-item');
+          const catId = e.currentTarget.getAttribute('data-cat-id');
+          const cat = recipe.categories.find(c => c.id === catId);
+          if (cat) {
+            cat.items = cat.items.filter(i => i.id !== itemId);
+            delete state.selectedItems[itemId];
+            saveState();
+            updateCartBadges();
+            renderSidebar();
+            renderMainRecipe();
+          }
+        });
+      });
+
+      // Agregar ingrediente a categoría
+      document.querySelectorAll('[data-add-item]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const catId = e.currentTarget.getAttribute('data-add-item');
+          const cat = recipe.categories.find(c => c.id === catId);
+          if (cat) {
+            const newId = uid('item');
+            cat.items.push({ id: newId, text: '' });
+            saveState();
+            renderMainRecipe();
+            const newInput = document.querySelector(`[data-edit-item="${newId}"]`);
+            if (newInput) newInput.focus();
+          }
+        });
+      });
+
+      // Eliminar receta
+      const btnDeleteRecipe = document.getElementById('btn-delete-recipe');
+      if (btnDeleteRecipe) {
+        btnDeleteRecipe.addEventListener('click', () => {
+          openConfirm(
+            'Eliminar receta',
+            `¿Seguro que quieres eliminar "${recipe.title}" de tu libreta?`,
+            'Sí, eliminar',
+            () => {
+              recipe.categories.forEach(c => c.items.forEach(i => delete state.selectedItems[i.id]));
+              state.recipes = state.recipes.filter(r => r.id !== recipe.id);
+              state.activeRecipeId = state.recipes[0] ? state.recipes[0].id : null;
+              state.editMode = false;
+              saveState();
+              updateCartBadges();
+              renderSidebar();
+              renderMainRecipe();
+              showToast('Receta eliminada');
+            }
+          );
+        });
+      }
+    }
+
+    // Crear nueva receta en blanco
+    function createNewRecipe() {
+      const newRec = {
+        id: uid('rec'),
+        title: 'Nueva receta',
+        servings: '4 porciones',
+        notes: '',
+        updatedAt: Date.now(),
+        categories: [
+          {
+            id: uid('cat'),
+            name: 'INGREDIENTES',
+            items: [{ id: uid('item'), text: '' }]
+          }
+        ]
+      };
+      state.recipes.unshift(newRec);
+      state.activeRecipeId = newRec.id;
+      state.editMode = true;
+      saveState();
+      renderSidebar();
+      renderMainRecipe();
+      closeMobileSidebar();
+      const titleInput = document.getElementById('edit-title');
+      if (titleInput) {
+        titleInput.focus();
+        titleInput.select();
+      }
+    }
+
+    // === MODAL DE LISTA PARA ENCARGAR (WHATSAPP) ===
+    function renderCartModal() {
+      const { groupedByCategory, totalCount } = getSelectedSummary();
+      document.getElementById('cart-modal-count-label').textContent =
+        `${totalCount} ${totalCount === 1 ? 'artículo seleccionado' : 'artículos seleccionados'}`;
+
+      const container = document.getElementById('cart-items-container');
+      const categories = Object.keys(groupedByCategory);
+
+      if (categories.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 px-4 rounded-2xl bg-paper-50 border border-dashed border-paper-300 text-sm text-gray-500">
+            No has marcado ningún ingrediente todavía. Puedes marcarlos en tus recetas o añadir un artículo extra arriba.
+          </div>
+        `;
+      } else {
+        container.innerHTML = categories.map(catName => `
+          <div class="space-y-1.5">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-thermo-700">${escapeHtml(catName)}</h4>
+            <div class="space-y-1">
+              ${groupedByCategory[catName].map(entry => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-paper-50 border border-paper-200/80 text-sm">
+                  <span class="text-gray-800">${escapeHtml(entry.text)}</span>
+                  <button type="button" data-remove-cart-item="${entry.id}" data-is-extra="${entry.isExtra}"
+                    title="Quitar de la lista"
+                    class="p-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+
+        // Eventos para quitar ítems desde el modal
+        container.querySelectorAll('[data-remove-cart-item]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const id = e.currentTarget.getAttribute('data-remove-cart-item');
+            const isExtra = e.currentTarget.getAttribute('data-is-extra') === 'true';
+            if (isExtra) {
+              state.extraItems = state.extraItems.filter(x => x.id !== id);
+            } else {
+              delete state.selectedItems[id];
+            }
+            saveState();
+            updateCartBadges();
+            renderSidebar();
+            renderMainRecipe();
+            renderCartModal();
+          });
+        });
+      }
+
+      document.getElementById('check-include-recipes').checked = state.includeRecipeNames;
+      document.getElementById('input-whatsapp-phone').value = state.whatsappPhone;
+      document.getElementById('whatsapp-preview').textContent = buildWhatsAppMessage();
+    }
+
+    function openCartModal() {
+      renderCartModal();
+      const modal = document.getElementById('modal-cart');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCartModal() {
+      const modal = document.getElementById('modal-cart');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Copiar texto al portapapeles de forma segura (compatible con iframes)
+    function copyTextToClipboard(text) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (ok) {
+          showToast('Mensaje copiado al portapapeles');
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('Mensaje copiado al portapapeles'))
+          .catch(() => showToast('No se pudo copiar automáticamente', 'error'));
+      } else {
+        showToast('No se pudo copiar automáticamente', 'error');
+      }
+    }
+
+    // === IMPORTADOR DESDE COOKIDOO + CONVERSOR MÉTRICO ===
+    function openImporterModal() {
+      document.getElementById('importer-title').value = '';
+      document.getElementById('importer-text').value = '';
+      const modal = document.getElementById('modal-importer');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeImporterModal() {
+      const modal = document.getElementById('modal-importer');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Conversor sencillo de medidas imperiales a sistema métrico
+    function convertImperialToMetric(line) {
+      let text = line.trim();
+
+      // Reemplazar fracciones comunes al inicio (ej. 1/2, 1/4, 3/4)
+      const parseAmount = (raw) => {
+        raw = raw.trim();
+        if (raw.includes(' ')) {
+          const parts = raw.split(/\s+/);
+          return parseAmount(parts[0]) + parseAmount(parts[1]);
+        }
+        if (raw.includes('/')) {
+          const [n, d] = raw.split('/').map(Number);
+          return d ? n / d : parseFloat(raw);
+        }
+        return parseFloat(raw.replace(',', '.'));
+      };
+
+      const isLiquid = /\b(oil|aceite|water|agua|milk|leche|cream|crema|broth|stock|caldo|wine|vino|vinegar|vinagre|juice|jugo|sauce|salsa)\b/i.test(text);
+
+      // oz -> ml o g
+      text = text.replace(/^(\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)\s*(?:fl\.?\s*)?oz\.?\b/i, (_, amt) => {
+        const val = parseAmount(amt);
+        if (isLiquid) {
+          const ml = Math.round((val * 29.5735) / 5) * 5 || Math.round(val * 29.5735);
+          return `${ml} ml`;
+        } else {
+          const g = Math.round((val * 28.3495) / 5) * 5 || Math.round(val * 28.3495);
+          return `${g} g`;
+        }
+      });
+
+      // lb / lbs -> g
+      text = text.replace(/^(\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)\s*lbs?\.?\b/i, (_, amt) => {
+        const val = parseAmount(amt);
+        const g = Math.round((val * 453.592) / 5) * 5;
+        return `${g} g`;
+      });
+
+      // tbsp -> cucharada (15 ml)
+      text = text.replace(/^(\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)\s*tbsp\.?\b/i, (_, amt) => {
+        const val = parseAmount(amt);
+        const ml = Math.round(val * 15);
+        const label = val === 1 ? 'cucharada' : 'cucharadas';
+        return `${amt} ${label} (${ml} ml)`;
+      });
+
+      // tsp -> cucharadita (5 ml)
+      text = text.replace(/^(\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)\s*tsp\.?\b/i, (_, amt) => {
+        const val = parseAmount(amt);
+        const ml = Math.round(val * 5 * 100) / 100;
+        const label = val <= 1 ? 'cucharadita' : 'cucharaditas';
+        return `${amt} ${label} (${ml} ml)`;
+      });
+
+      // cup / cups -> ml
+      text = text.replace(/^(\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)\s*cups?\.?\b/i, (_, amt) => {
+        const val = parseAmount(amt);
+        const ml = Math.round((val * 240) / 5) * 5;
+        return `${ml} ml`;
+      });
+
+      return text;
+    }
+
+    // Parsear texto pegado de Cookidoo
+    function parseCookidooText(rawText, convertMetric) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const categories = [];
+      let currentCat = null;
+
+      lines.forEach(line => {
+        // Detectar si es categoría: mayormente en MAYÚSCULAS y sin empezar por número
+        const hasLetters = /[A-ZÁÉÍÓÚÑ]/i.test(line);
+        const isUpper = hasLetters && line === line.toUpperCase() && !/^\d/.test(line);
+
+        if (isUpper) {
+          currentCat = { id: uid('cat'), name: line, items: [] };
+          categories.push(currentCat);
+        } else {
+          if (!currentCat) {
+            currentCat = { id: uid('cat'), name: 'INGREDIENTES', items: [] };
+            categories.push(currentCat);
+          }
+          const cleanItem = convertMetric ? convertImperialToMetric(line) : line;
+          currentCat.items.push({ id: uid('item'), text: cleanItem });
+        }
+      });
+
+      return categories.filter(c => c.items.length > 0);
+    }
+
+    // === SIDEBAR MÓVIL ===
+    function openMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('mobile-sidebar-overlay').classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('mobile-sidebar-overlay').classList.add('hidden');
+    }
+
+    // === INICIALIZACIÓN Y EVENTOS GLOBALES ===
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderSidebar();
+      renderMainRecipe();
+      updateCartBadges();
+      initSync();
+
+      // Menú móvil
+      document.getElementById('btn-mobile-menu').addEventListener('click', openMobileSidebar);
+      document.getElementById('btn-close-sidebar').addEventListener('click', closeMobileSidebar);
+      document.getElementById('mobile-sidebar-overlay').addEventListener('click', closeMobileSidebar);
+
+      // Delegación de clics en la lista lateral de recetas
+      document.getElementById('recipe-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-recipe]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-select-recipe');
+        state.activeRecipeId = id;
+        state.editMode = false;
+        saveState();
+        renderSidebar();
+        renderMainRecipe();
+        closeMobileSidebar();
+      });
+
+      // Buscador
+      document.getElementById('input-search').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderSidebar();
+      });
+
+      // Nueva receta
+      document.getElementById('btn-new-recipe').addEventListener('click', createNewRecipe);
+
+      // Abrir / cerrar modal de carrito
+      document.getElementById('btn-open-cart-top').addEventListener('click', openCartModal);
+      document.getElementById('btn-open-cart-floating').addEventListener('click', openCartModal);
+      document.getElementById('btn-close-cart').addEventListener('click', closeCartModal);
+      document.getElementById('modal-cart').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-cart') closeCartModal();
+      });
+
+      // Artículo extra en carrito
+      document.getElementById('form-extra-item').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-extra-item');
+        const val = input.value.trim();
+        if (!val) return;
+        state.extraItems.push({ id: uid('extra'), text: val });
+        input.value = '';
+        saveState();
+        updateCartBadges();
+        renderCartModal();
+      });
+
+      // Opciones del mensaje WhatsApp
+      document.getElementById('check-include-recipes').addEventListener('change', (e) => {
+        state.includeRecipeNames = e.target.checked;
+        saveState();
+        document.getElementById('whatsapp-preview').textContent = buildWhatsAppMessage();
+      });
+
+      document.getElementById('input-whatsapp-phone').addEventListener('input', (e) => {
+        state.whatsappPhone = e.target.value;
+        saveState();
+      });
+
+      // Vaciar toda la lista de compras
+      document.getElementById('btn-clear-all-cart').addEventListener('click', () => {
+        const { totalCount } = getSelectedSummary();
+        if (totalCount === 0) return;
+        openConfirm(
+          'Vaciar lista para encargar',
+          'Se desmarcarán todos los ingredientes seleccionados y se borrarán los artículos extras.',
+          'Vaciar lista',
+          () => {
+            state.selectedItems = {};
+            state.extraItems = [];
+            saveState();
+            updateCartBadges();
+            renderSidebar();
+            renderMainRecipe();
+            renderCartModal();
+            showToast('Lista vaciada');
+          }
+        );
+      });
+
+      // Copiar mensaje
+      document.getElementById('btn-copy-whatsapp').addEventListener('click', () => {
+        const { totalCount } = getSelectedSummary();
+        if (totalCount === 0) {
+          showToast('Selecciona al menos un ingrediente primero', 'error');
+          return;
+        }
+        copyTextToClipboard(buildWhatsAppMessage());
+      });
+
+      // Enviar por WhatsApp
+      document.getElementById('btn-send-whatsapp').addEventListener('click', () => {
+        const { totalCount } = getSelectedSummary();
+        if (totalCount === 0) {
+          showToast('Selecciona al menos un ingrediente primero', 'error');
+          return;
+        }
+        const message = buildWhatsAppMessage();
+        const cleanPhone = (state.whatsappPhone || '').replace(/[^\d]/g, '');
+        const url = cleanPhone
+          ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      // Importador Cookidoo
+      document.getElementById('btn-open-importer-top').addEventListener('click', openImporterModal);
+      document.getElementById('btn-close-importer').addEventListener('click', closeImporterModal);
+      document.getElementById('btn-cancel-importer').addEventListener('click', closeImporterModal);
+      document.getElementById('modal-importer').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-importer') closeImporterModal();
+      });
+
+      document.getElementById('btn-run-importer').addEventListener('click', () => {
+        const rawText = document.getElementById('importer-text').value.trim();
+        if (!rawText) {
+          showToast('Pega primero el texto de los ingredientes', 'error');
+          return;
+        }
+        const convertMetric = document.getElementById('importer-convert-metric').checked;
+        const parsedCategories = parseCookidooText(rawText, convertMetric);
+        if (parsedCategories.length === 0) {
+          showToast('No se detectaron ingredientes válidos', 'error');
+          return;
+        }
+
+        const mode = document.getElementById('importer-mode').value;
+        const titleInput = document.getElementById('importer-title').value.trim();
+
+        if (mode === 'append' && getActiveRecipe()) {
+          const active = getActiveRecipe();
+          active.categories.push(...parsedCategories);
+          active.updatedAt = Date.now();
+          showToast('Ingredientes añadidos a la receta actual');
+        } else {
+          const newRec = {
+            id: uid('rec'),
+            title: titleInput || 'Receta importada de Cookidoo',
+            servings: '',
+            notes: '',
+            updatedAt: Date.now(),
+            categories: parsedCategories
+          };
+          state.recipes.unshift(newRec);
+          state.activeRecipeId = newRec.id;
+          state.editMode = false;
+          showToast('Receta importada correctamente');
+        }
+
+        saveState();
+        renderSidebar();
+        renderMainRecipe();
+        closeImporterModal();
+      });
+
+      // Exportar respaldo JSON
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const dataStr = JSON.stringify({ recipes: state.recipes }, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `libreta-cookidoo-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON descargado');
+      });
+
+      // Importar respaldo JSON
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!Array.isArray(parsed.recipes) || parsed.recipes.length === 0) {
+              showToast('El archivo JSON no contiene recetas válidas', 'error');
+              return;
+            }
+            state.recipes = parsed.recipes;
+            state.activeRecipeId = state.recipes[0].id;
+            state.selectedItems = {};
+            state.editMode = false;
+            saveState();
+            updateCartBadges();
+            renderSidebar();
+            renderMainRecipe();
+            showToast(`Se importaron ${state.recipes.length} recetas`);
+          } catch (err) {
+            showToast('Error al leer el archivo JSON', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Modal de confirmación
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+    });
+  </script>
+</body>
+</html>
