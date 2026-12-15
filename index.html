@@ -8,6 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Recetas" />
   <meta name="theme-color" content="#009a3d" />
+  <meta http-equiv="Cache-Control" content="no-cache" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -969,6 +970,26 @@
       });
     }
     /* ========== FIN INGREDIENTES LISTOS + COMENTARIOS POR RECETA ========== */
+
+
+    /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
+    const APP_VERSION = '20261215174847';
+    async function checkAppUpdate() {
+      try {
+        const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const txt = await res.text();
+        const m = txt.match(/const APP_VERSION = '([0-9]+)'/);
+        if (!m || m[1] === APP_VERSION) return;
+        const busy = state.editMode || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.value);
+        if (busy || syncPending) return;
+        location.replace(location.pathname + '?v=' + m[1]);
+      } catch (e) { /* sin conexión */ }
+    }
+    setInterval(() => { if (!document.hidden) checkAppUpdate(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAppUpdate(); });
+    setTimeout(checkAppUpdate, 3000);
+    /* =============== FIN ACTUALIZACIÓN AUTOMÁTICA DE LA APP =============== */
 
     // Obtener receta activa
     function getActiveRecipe() {
