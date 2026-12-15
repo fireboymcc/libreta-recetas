@@ -1118,7 +1118,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261215191445';
+    const APP_VERSION = '20261215191803';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1133,7 +1133,65 @@
     }
     setInterval(() => { if (!document.hidden) checkAppUpdate(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAppUpdate(); });
+    // iPhone (app en pantalla de inicio): al volver a la app no siempre llega visibilitychange
+    window.addEventListener('pageshow', () => { checkAppUpdate(); if (typeof pullNow === 'function') pullNow(); });
+    window.addEventListener('focus', () => checkAppUpdate());
     setTimeout(checkAppUpdate, 3000);
+
+    // ---- Deslizar hacia abajo para actualizar (iPhone no lo trae en apps de pantalla de inicio) ----
+    async function hardRefresh() {
+      let ver = String(Date.now());
+      try {
+        const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
+        const m = (await res.text()).match(/const APP_VERSION = '([0-9]+)'/);
+        if (m) ver = m[1];
+      } catch (e) { /* sin conexión: recarga igual */ }
+      try { if (typeof pushNow === 'function' && syncPending) await pushNow(); } catch (e) {}
+      location.replace(location.pathname + '?v=' + ver + '&r=' + Date.now());
+    }
+    (function setupPullToRefresh() {
+      const ind = document.createElement('div');
+      ind.id = 'ptr-indicator';
+      ind.style.cssText = 'position:fixed;left:50%;top:0;z-index:9999;transform:translate(-50%,-60px);transition:transform .15s;' +
+        'background:#fff;border:1px solid #e5e7eb;border-radius:9999px;padding:8px 14px;font:600 13px system-ui,sans-serif;color:#047a32;' +
+        'box-shadow:0 4px 14px rgba(0,0,0,.12);pointer-events:none;padding-top:max(8px, env(safe-area-inset-top));';
+      ind.textContent = '↓ Desliza para actualizar';
+      document.body.appendChild(ind);
+      const TRIGGER = 80;
+      let startY = null, dist = 0, busy = false;
+      const modalOpen = () => !!document.querySelector('.fixed.inset-0.flex:not(.hidden)');
+      const scrolledParent = (el) => {
+        for (let n = el; n && n !== document.body; n = n.parentElement) {
+          if (n.scrollTop > 0) return true;
+        }
+        return false;
+      };
+      window.addEventListener('touchstart', (e) => {
+        if (busy || e.touches.length !== 1 || window.scrollY > 0 || state.editMode || modalOpen() || scrolledParent(e.target)) { startY = null; return; }
+        if (e.target.closest && e.target.closest('input, textarea, select')) { startY = null; return; }
+        startY = e.touches[0].clientY; dist = 0;
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (startY == null) return;
+        dist = e.touches[0].clientY - startY;
+        if (dist <= 0 || window.scrollY > 0) { ind.style.transform = 'translate(-50%,-60px)'; return; }
+        const y = Math.min(dist, 140) * 0.5 - 10;
+        ind.style.transform = `translate(-50%,${Math.max(-60, y)}px)`;
+        ind.textContent = dist > TRIGGER ? '↻ Suelta para actualizar' : '↓ Desliza para actualizar';
+      }, { passive: true });
+      window.addEventListener('touchend', () => {
+        if (startY == null) return;
+        startY = null;
+        if (dist > TRIGGER && !busy) {
+          busy = true;
+          ind.textContent = 'Actualizando…';
+          ind.style.transform = 'translate(-50%,30px)';
+          hardRefresh();
+        } else {
+          ind.style.transform = 'translate(-50%,-60px)';
+        }
+      }, { passive: true });
+    })();
     /* =============== FIN ACTUALIZACIÓN AUTOMÁTICA DE LA APP =============== */
 
     // Obtener receta activa
