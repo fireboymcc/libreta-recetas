@@ -627,11 +627,39 @@
       return txt ? JSON.parse(txt) : null;
     }
 
+    function mergeComments(a = [], b = []) {
+      const byId = new Map();
+      [...a, ...b].forEach(c => {
+        const prev = byId.get(c.id);
+        byId.set(c.id, prev ? (prev.deleted || c.deleted ? { ...prev, ...c, deleted: true, text: '' } : prev) : c);
+      });
+      return [...byId.values()];
+    }
+
+    // Une cambios de otro celular hechos desde nuestra última sincronización
+    function mergeForPush(remote, sinceRev) {
+      const localIds = new Set(state.recipes.map(r => r.id));
+      const remoteById = new Map((remote.recipes || []).map(r => [r.id, r]));
+      state.recipes = state.recipes.map(l => {
+        const r = remoteById.get(l.id);
+        if (!r) return l;
+        const base = (r.updatedAt || 0) > (l.updatedAt || 0) ? r : l;
+        return { ...base, comments: mergeComments(l.comments, r.comments) };
+      });
+      (remote.recipes || []).forEach(r => {
+        if (!localIds.has(r.id) && (r.updatedAt || 0) > sinceRev) state.recipes.push(r);
+      });
+    }
+
     function mergeRecipes(localList, remoteList) {
       const byId = new Map();
       [...remoteList, ...localList].forEach(r => {
         const prev = byId.get(r.id);
-        if (!prev || (r.updatedAt || 0) > (prev.updatedAt || 0)) byId.set(r.id, r);
+        if (!prev) byId.set(r.id, r);
+        else {
+          const base = (r.updatedAt || 0) > (prev.updatedAt || 0) ? r : prev;
+          byId.set(r.id, { ...base, comments: mergeComments(prev.comments, r.comments) });
+        }
       });
       return [...byId.values()];
     }
@@ -656,7 +684,11 @@
       saveState();
       syncApplying = false;
       renderSidebar();
-      if (!state.editMode) renderMainRecipe();
+      if (!state.editMode) {
+        const focused = document.activeElement && document.activeElement.id === 'input-comment';
+        renderMainRecipe();
+        if (focused) { const t = document.getElementById('input-comment'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length; } }
+      }
       updateCartBadges();
       const cart = document.getElementById('modal-cart');
       if (cart && !cart.classList.contains('hidden')) renderCartModal();
@@ -675,6 +707,14 @@
       if (!code) return;
       const rev = Date.now();
       try {
+        const cur = await rpc('leer_libreta', { codigo: code });
+        const row = Array.isArray(cur) ? cur[0] : cur;
+        if (row && row.datos && Number(row.rev || 0) > syncRev) {
+          mergeForPush(row.datos, syncRev);
+          syncApplying = true; saveState(); syncApplying = false;
+          renderSidebar();
+          if (!state.editMode) renderMainRecipe();
+        }
         await rpc('guardar_libreta', { codigo: code, datos: sharedPayload(), rev });
         syncRev = rev;
         localStorage.setItem(REV_KEY, String(rev));
@@ -761,6 +801,174 @@
       window.addEventListener('online', () => pullNow());
     }
     /* =================== FIN SINCRONIZACIÓN FAMILIAR =================== */
+
+
+    /* ============ INGREDIENTES LISTOS + COMENTARIOS POR RECETA ============ */
+    const USER_NAME_KEY = 'cookidoo_user_name';
+    const commentDrafts = {};
+
+    function getUserName() {
+      try { return (localStorage.getItem(USER_NAME_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+    function setUserName(n) {
+      try { localStorage.setItem(USER_NAME_KEY, n.trim()); } catch (e) {}
+    }
+    function visibleComments(recipe) {
+      return (recipe.comments || []).filter(c => !c.deleted).sort((a, b) => a.at - b.at);
+    }
+    function fmtWhen(ts) {
+      const d = new Date(ts);
+      const today = new Date();
+      const sameDay = d.toDateString() === today.toDateString();
+      const time = d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      return sameDay ? `hoy ${time}` : `${d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} ${time}`;
+    }
+
+    function renderReadyBar(recipe) {
+      if (recipe.ready) {
+        return `
+          <div class="px-5 sm:px-7 py-4 bg-thermo-600 text-white flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="shrink-0 w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="font-bold text-base sm:text-lg leading-tight">Ingredientes listos: ya se puede cocinar</p>
+                <p class="text-xs text-white/85">Marcado por ${escapeHtml(recipe.ready.by || 'alguien')} · ${escapeHtml(fmtWhen(recipe.ready.at))}</p>
+              </div>
+            </div>
+            <button id="btn-ready-toggle" type="button"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 border border-white/30 transition">
+              Desmarcar
+            </button>
+          </div>`;
+      }
+      return `
+        <div class="px-5 sm:px-7 pt-5">
+          <button id="btn-ready-toggle" type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border-2 border-dashed border-thermo-500/60 text-thermo-700 font-bold hover:bg-thermo-50 active:scale-[0.99] transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            Ingredientes listos
+          </button>
+          <p class="text-xs text-gray-500 text-center mt-1.5">Tócalo cuando ya tengas todo; los demás verán que se puede cocinar.</p>
+        </div>`;
+    }
+
+    function renderComments(recipe) {
+      const list = visibleComments(recipe);
+      const me = getUserName();
+      const draft = commentDrafts[recipe.id] || '';
+      return `
+        <section class="border-t border-paper-200 bg-paper-50/60 p-5 sm:p-7 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-gray-900">Comentarios al preparar</h3>
+            <span class="text-xs text-gray-500">${list.length} ${list.length === 1 ? 'comentario' : 'comentarios'}</span>
+          </div>
+          <div id="comment-list" class="space-y-2.5">
+            ${list.length === 0 ? `
+              <p class="text-sm text-gray-500">Aún no hay comentarios. Anota aquí dudas, ajustes o cómo les quedó.</p>
+            ` : list.map(c => {
+              const mine = me && c.author === me;
+              return `
+                <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+                  <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 ${mine ? 'bg-thermo-600 text-white rounded-br-md' : 'bg-white border border-paper-200 text-gray-800 rounded-bl-md'}">
+                    <div class="flex items-center gap-2 text-[11px] ${mine ? 'text-white/80' : 'text-gray-500'}">
+                      <span class="font-semibold">${escapeHtml(c.author || 'Anónimo')}</span>
+                      <span>${escapeHtml(fmtWhen(c.at))}</span>
+                      ${mine ? `<button type="button" data-delete-comment="${escapeHtml(c.id)}" class="underline hover:no-underline">Borrar</button>` : ''}
+                    </div>
+                    <p class="text-sm leading-snug whitespace-pre-line break-words mt-0.5">${escapeHtml(c.text)}</p>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+          <form id="form-comment" class="space-y-2">
+            ${me ? '' : `
+              <input id="input-comment-name" type="text" maxlength="30" placeholder="Tu nombre (se pide una sola vez)"
+                class="w-full px-3 py-2 rounded-xl border border-paper-300 bg-white text-[16px] focus:border-thermo-500 focus:ring-thermo-500" />
+            `}
+            <div class="flex items-end gap-2">
+              <textarea id="input-comment" rows="2" maxlength="1000" placeholder="Escribe una duda u observación…"
+                class="flex-1 px-3 py-2 rounded-xl border border-paper-300 bg-white text-[16px] resize-none focus:border-thermo-500 focus:ring-thermo-500">${escapeHtml(draft)}</textarea>
+              <button type="submit"
+                class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700 transition">
+                Enviar
+              </button>
+            </div>
+            ${me ? `<p class="text-[11px] text-gray-400">Comentas como <strong>${escapeHtml(me)}</strong> · <button type="button" id="btn-change-name" class="underline">cambiar</button></p>` : ''}
+          </form>
+        </section>`;
+    }
+
+    function touchRecipe(recipe) {
+      recipe.updatedAt = Date.now();
+      saveState();
+      renderSidebar();
+      renderMainRecipe();
+    }
+
+    function bindRecipeExtras(recipe) {
+      const readyBtn = document.getElementById('btn-ready-toggle');
+      if (readyBtn) readyBtn.addEventListener('click', () => {
+        if (recipe.ready) {
+          recipe.ready = null;
+          touchRecipe(recipe);
+          showToast('Receta desmarcada');
+          return;
+        }
+        let me = getUserName();
+        if (!me) {
+          showToast('Escribe tu nombre en los comentarios para firmar', 'error');
+          const n = document.getElementById('input-comment-name');
+          if (n) n.focus();
+          return;
+        }
+        recipe.ready = { by: me, at: Date.now() };
+        touchRecipe(recipe);
+        showToast('¡Ingredientes listos! Ya se puede cocinar');
+      });
+
+      const ta = document.getElementById('input-comment');
+      if (ta) ta.addEventListener('input', () => { commentDrafts[recipe.id] = ta.value; });
+
+      const changeName = document.getElementById('btn-change-name');
+      if (changeName) changeName.addEventListener('click', () => {
+        setUserName('');
+        renderMainRecipe();
+        const n = document.getElementById('input-comment-name');
+        if (n) n.focus();
+      });
+
+      const form = document.getElementById('form-comment');
+      if (form) form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('input-comment-name');
+        if (nameInput) {
+          const n = nameInput.value.trim();
+          if (!n) { showToast('Escribe tu nombre primero', 'error'); nameInput.focus(); return; }
+          setUserName(n);
+        }
+        const text = (ta ? ta.value : '').trim();
+        if (!text) { showToast('Escribe un comentario', 'error'); return; }
+        recipe.comments = recipe.comments || [];
+        recipe.comments.push({ id: uid('com'), author: getUserName(), text, at: Date.now() });
+        commentDrafts[recipe.id] = '';
+        touchRecipe(recipe);
+        const list = document.getElementById('comment-list');
+        if (list) list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
+      });
+
+      document.querySelectorAll('[data-delete-comment]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-delete-comment');
+          openConfirm('Borrar comentario', 'El comentario dejará de verse en ambos celulares.', 'Borrar', () => {
+            const c = (recipe.comments || []).find(x => x.id === id);
+            if (c) { c.deleted = true; c.text = ''; touchRecipe(recipe); showToast('Comentario borrado'); }
+          });
+        });
+      });
+    }
+    /* ========== FIN INGREDIENTES LISTOS + COMENTARIOS POR RECETA ========== */
 
     // Obtener receta activa
     function getActiveRecipe() {
@@ -947,8 +1155,9 @@
             <div class="min-w-0">
               <div class="text-sm truncate">${escapeHtml(recipe.title || 'Sin título')}</div>
               <div class="text-xs ${isActive ? 'text-thermo-700/80' : 'text-gray-400'} mt-0.5">
-                ${totalInRecipe} ${totalInRecipe === 1 ? 'ingrediente' : 'ingredientes'}
+                ${totalInRecipe} ${totalInRecipe === 1 ? 'ingrediente' : 'ingredientes'}${visibleComments(recipe).length ? ` · ${visibleComments(recipe).length} ${visibleComments(recipe).length === 1 ? 'comentario' : 'comentarios'}` : ''}
               </div>
+              ${recipe.ready ? `<div class="text-xs font-semibold text-thermo-700 mt-0.5 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-thermo-500"></span>Lista para cocinar</div>` : ''}
             </div>
             ${selectedInRecipe > 0 ? `
               <span title="Ingredientes marcados para encargar"
@@ -995,6 +1204,7 @@
         // === MODO LECTURA Y SELECCIÓN ===
         mainEl.innerHTML = `
           <article class="bg-white rounded-3xl border border-paper-200 notebook-shadow overflow-hidden">
+            ${renderReadyBar(recipe)}
             <!-- Cabecera de la receta -->
             <div class="p-5 sm:p-7 border-b border-paper-200 bg-gradient-to-b from-paper-50/90 to-white">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -1089,6 +1299,7 @@
                 </section>
               `).join('')}
             </div>
+            ${renderComments(recipe)}
           </article>
         `;
       } else {
@@ -1193,6 +1404,7 @@
     function bindMainEvents() {
       const recipe = getActiveRecipe();
       if (!recipe) return;
+      bindRecipeExtras(recipe);
 
       // Botón editar / finalizar edición
       const btnEdit = document.getElementById('btn-toggle-edit');
