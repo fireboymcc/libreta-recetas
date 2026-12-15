@@ -412,6 +412,12 @@
         <button id="btn-save-family" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700">Guardar y conectar</button>
         <button id="btn-share-family" type="button" class="px-3 py-2 rounded-xl text-sm font-medium text-thermo-700 bg-thermo-50 hover:bg-thermo-100">Enviar enlace por WhatsApp</button>
       </div>
+      <div class="border-t border-gray-100 pt-4 space-y-2">
+        <h3 class="text-sm font-bold text-gray-900">Recetas de tu planificador de Cookidoo</h3>
+        <p class="text-xs text-gray-500">Cada hora se agregan solas las recetas que pongas en "Mi semana" (esta semana y la siguiente).</p>
+        <p id="cookidoo-status" class="text-xs text-gray-600"></p>
+        <button id="btn-cookidoo-now" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700">Traer de Cookidoo ahora</button>
+      </div>
     </div>
   </div>
 
@@ -632,7 +638,9 @@
       const byId = new Map();
       [...a, ...b].forEach(c => {
         const prev = byId.get(c.id);
-        byId.set(c.id, prev ? (prev.deleted || c.deleted ? { ...prev, ...c, deleted: true, text: '' } : prev) : c);
+        if (!prev) { byId.set(c.id, c); return; }
+        if (prev.deleted || c.deleted) { byId.set(c.id, { ...prev, ...c, deleted: true, text: '' }); return; }
+        byId.set(c.id, (c.editedAt || 0) > (prev.editedAt || 0) ? c : prev);
       });
       return [...byId.values()];
     }
@@ -685,7 +693,7 @@
       saveState();
       syncApplying = false;
       renderSidebar();
-      if (!state.editMode) {
+      if (!state.editMode && !editingCommentId) {
         const focused = document.activeElement && document.activeElement.id === 'input-comment';
         renderMainRecipe();
         if (focused) { const t = document.getElementById('input-comment'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length; } }
@@ -756,7 +764,24 @@
       }
     }
 
+    const COOKIDOO_FN = SYNC_URL + '/functions/v1/cookidoo';
+    async function cookidooCall(accion) {
+      const res = await fetch(COOKIDOO_FN, { method: 'POST', headers: { apikey: SYNC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, codigo: getFamilyCode() }) });
+      return res.json();
+    }
+    async function refreshCookidooStatus() {
+      const el = document.getElementById('cookidoo-status');
+      if (!el || !getFamilyCode()) return;
+      try {
+        const s = await cookidooCall('estado');
+        if (!s.conectado) { el.textContent = 'Cookidoo no está conectado.'; return; }
+        const m = /^(ok|error) (\S+)/.exec(s.ultimo || '');
+        el.textContent = m ? (m[1] === 'ok' ? `Conectado · última revisión ${fmtWhen(Date.parse(m[2]))}` : `Conectado · la última revisión falló (${fmtWhen(Date.parse(m[2]))})`) : 'Conectado';
+      } catch (e) { el.textContent = 'Sin conexión.'; }
+    }
+
     function openSyncModal() {
+      refreshCookidooStatus();
       const m = document.getElementById('modal-sync');
       document.getElementById('input-family-code').value = getFamilyCode();
       document.getElementById('sync-disabled-note').classList.toggle('hidden', SYNC_ENABLED);
@@ -789,6 +814,19 @@
         showToast('Libreta familiar conectada');
         pullNow(true);
       });
+      document.getElementById('btn-cookidoo-now').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true; btn.textContent = 'Revisando Cookidoo…';
+        try {
+          const r = await cookidooCall('importar');
+          if (r.error) showToast('No se pudo leer Cookidoo', 'error');
+          else if (r.nuevas) showToast(`Se agregaron ${r.nuevas} recetas de Cookidoo`);
+          else showToast('No hay recetas nuevas en tu planificador');
+          syncRev = 0; await pullNow();
+        } catch (err) { showToast('Sin conexión', 'error'); }
+        btn.disabled = false; btn.textContent = 'Traer de Cookidoo ahora';
+        refreshCookidooStatus();
+      });
       document.getElementById('btn-share-family').addEventListener('click', () => {
         if (!getFamilyCode()) { showToast('Primero guarda un código familiar', 'error'); return; }
         const text = `Abre nuestra libreta de recetas compartida: ${familyLink()}`;
@@ -807,6 +845,10 @@
     /* ============ INGREDIENTES LISTOS + COMENTARIOS POR RECETA ============ */
     const USER_NAME_KEY = 'cookidoo_user_name';
     const commentDrafts = {};
+    const EDIT_WINDOW_MS = 72 * 60 * 60 * 1000;
+    let editingCommentId = null;
+    function canEdit(c) { return !c.deleted && Date.now() - c.at < EDIT_WINDOW_MS; }
+    function editDeadline(c) { return fmtWhen(c.at + EDIT_WINDOW_MS); }
 
     function getUserName() {
       try { return (localStorage.getItem(USER_NAME_KEY) || '').trim(); } catch (e) { return ''; }
@@ -876,9 +918,18 @@
                     <div class="flex items-center gap-2 text-[11px] ${mine ? 'text-white/80' : 'text-gray-500'}">
                       <span class="font-semibold">${escapeHtml(c.author || 'Anónimo')}</span>
                       <span>${escapeHtml(fmtWhen(c.at))}</span>
+                      ${c.editedAt ? '<span>(editado)</span>' : ''}
+                      ${mine && canEdit(c) && editingCommentId !== c.id ? `<button type="button" data-edit-comment="${escapeHtml(c.id)}" class="underline hover:no-underline">Editar</button>` : ''}
                       ${mine ? `<button type="button" data-delete-comment="${escapeHtml(c.id)}" class="underline hover:no-underline">Borrar</button>` : ''}
                     </div>
-                    <p class="text-sm leading-snug whitespace-pre-line break-words mt-0.5">${escapeHtml(c.text)}</p>
+                    ${editingCommentId === c.id ? `
+                      <textarea id="input-edit-comment" rows="3" maxlength="1000" class="mt-1 w-full min-w-[14rem] px-2.5 py-2 rounded-xl text-gray-900 text-[16px] border border-white/40">${escapeHtml(c.text)}</textarea>
+                      <div class="mt-1.5 flex gap-2 justify-end">
+                        <button type="button" id="btn-edit-cancel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/15 border border-white/40">Cancelar</button>
+                        <button type="button" id="btn-edit-save" data-comment-id="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-thermo-700">Guardar</button>
+                      </div>
+                      <p class="mt-1 text-[11px] text-white/80">Puedes editar hasta ${escapeHtml(editDeadline(c))}</p>
+                    ` : `<p class="text-sm leading-snug whitespace-pre-line break-words mt-0.5">${escapeHtml(c.text)}</p>`}
                   </div>
                 </div>`;
             }).join('')}
@@ -959,6 +1010,29 @@
         if (list) list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
       });
 
+      document.querySelectorAll('[data-edit-comment]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          editingCommentId = btn.getAttribute('data-edit-comment');
+          renderMainRecipe();
+          const t = document.getElementById('input-edit-comment');
+          if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length; }
+        });
+      });
+      const editCancel = document.getElementById('btn-edit-cancel');
+      if (editCancel) editCancel.addEventListener('click', () => { editingCommentId = null; renderMainRecipe(); });
+      const editSave = document.getElementById('btn-edit-save');
+      if (editSave) editSave.addEventListener('click', () => {
+        const id = editSave.getAttribute('data-comment-id');
+        const c = (recipe.comments || []).find(x => x.id === id);
+        const val = (document.getElementById('input-edit-comment').value || '').trim();
+        if (!c || !canEdit(c)) { showToast('Ya pasaron las 72 horas para editar', 'error'); editingCommentId = null; renderMainRecipe(); return; }
+        if (!val) { showToast('El comentario no puede quedar vacío', 'error'); return; }
+        if (val !== c.text) { c.text = val; c.editedAt = Date.now(); }
+        editingCommentId = null;
+        touchRecipe(recipe);
+        showToast('Comentario editado');
+      });
+
       document.querySelectorAll('[data-delete-comment]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-delete-comment');
@@ -973,7 +1047,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261215174847';
+    const APP_VERSION = '20261215181629';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1178,6 +1252,7 @@
               <div class="text-xs ${isActive ? 'text-thermo-700/80' : 'text-gray-400'} mt-0.5">
                 ${totalInRecipe} ${totalInRecipe === 1 ? 'ingrediente' : 'ingredientes'}${visibleComments(recipe).length ? ` · ${visibleComments(recipe).length} ${visibleComments(recipe).length === 1 ? 'comentario' : 'comentarios'}` : ''}
               </div>
+              ${recipe.source === 'cookidoo' ? `<div class="text-[11px] text-gray-400 mt-0.5">De tu planificador de Cookidoo${recipe.plannedFor ? ' · ' + escapeHtml(recipe.plannedFor) : ''}</div>` : ''}
               ${recipe.ready ? `<div class="text-xs font-semibold text-thermo-700 mt-0.5 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-thermo-500"></span>Lista para cocinar</div>` : ''}
             </div>
             ${selectedInRecipe > 0 ? `
