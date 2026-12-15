@@ -765,8 +765,8 @@
     }
 
     const COOKIDOO_FN = SYNC_URL + '/functions/v1/cookidoo';
-    async function cookidooCall(accion) {
-      const res = await fetch(COOKIDOO_FN, { method: 'POST', headers: { apikey: SYNC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, codigo: getFamilyCode() }) });
+    async function cookidooCall(accion, extra) {
+      const res = await fetch(COOKIDOO_FN, { method: 'POST', headers: { apikey: SYNC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(extra || {}), accion, codigo: getFamilyCode() }) });
       return res.json();
     }
     async function refreshCookidooStatus() {
@@ -865,6 +865,65 @@
       const sameDay = d.toDateString() === today.toDateString();
       const time = d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
       return sameDay ? `hoy ${time}` : `${d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} ${time}`;
+    }
+
+    // ---- Diccionario que aprende de sus correcciones (recetas importadas de Cookidoo) ----
+    let editSnapshot = null;
+    function snapshotForLearning(recipe) {
+      if (!recipe || recipe.source !== 'cookidoo') { editSnapshot = null; return; }
+      const items = {};
+      recipe.categories.forEach(c => c.items.forEach(i => { items[i.id] = i.text; }));
+      editSnapshot = { recipeId: recipe.id, title: recipe.title, items };
+    }
+    function learnFromEdits(recipe) {
+      const snap = editSnapshot; editSnapshot = null;
+      if (!snap || !recipe || snap.recipeId !== recipe.id || recipe.source !== 'cookidoo') return;
+      const pares = [];
+      const t = (recipe.title || '').trim();
+      if (recipe.enTitle && t && t !== snap.title) { pares.push({ tipo: 'titulo', en: recipe.enTitle, es: t }); recipe.tituloSinTraducir = false; }
+      recipe.categories.forEach(c => c.items.forEach(item => {
+        const before = snap.items[item.id];
+        if (!item.en || before == null || before === item.text || !item.esName) return;
+        const now = item.text.trim();
+        const i = before.indexOf(item.esName);
+        if (i < 0) return;
+        const prefix = before.slice(0, i);
+        const opt = / \(opcional\)$/.test(before) ? ' (opcional)' : '';
+        const tail = before.slice(i + item.esName.length);
+        // ¿cambió el nombre del ingrediente? (mismo inicio y misma preparación al final)
+        if (now.toLowerCase().startsWith(prefix.toLowerCase()) && now.endsWith(tail)) {
+          const nuevo = now.slice(prefix.length, now.length - tail.length).trim();
+          if (nuevo && nuevo !== item.esName) { pares.push({ tipo: 'ingrediente', en: item.en, es: nuevo }); item.esName = nuevo; }
+          return;
+        }
+        // ¿cambió la preparación? (mismo inicio con el ingrediente y luego ", ...")
+        const head = prefix + item.esName + ', ';
+        if (item.enPrep && now.toLowerCase().startsWith(head.toLowerCase())) {
+          let nueva = now.slice(head.length);
+          if (opt && nueva.endsWith(opt)) nueva = nueva.slice(0, -opt.length);
+          nueva = nueva.trim();
+          if (nueva && nueva !== item.esPrep) { pares.push({ tipo: 'preparacion', en: item.enPrep, es: nueva }); item.esPrep = nueva; }
+        }
+      }));
+      if (!pares.length || !getFamilyCode()) return;
+      cookidooCall('aprender', { pares })
+        .then(r => { if (r && r.aprendidas) showToast(`La libreta aprendió ${r.aprendidas} ${r.aprendidas === 1 ? 'traducción' : 'traducciones'}`); })
+        .catch(() => {});
+    }
+    function pendingTranslations(recipe) {
+      if (!recipe || recipe.source !== 'cookidoo') return [];
+      const texts = recipe.categories.flatMap(c => c.items.map(i => i.text.toLowerCase())).join(' | ');
+      const out = (recipe.sinTraducir || []).filter(w => w && texts.includes(String(w).toLowerCase()));
+      if (recipe.tituloSinTraducir && recipe.enTitle && recipe.title === recipe.enTitle) out.unshift('título: ' + recipe.enTitle);
+      return out;
+    }
+    function renderTranslationNote(recipe) {
+      const p = pendingTranslations(recipe);
+      if (!p.length) return '';
+      return `<div class="mx-5 sm:mx-7 mt-4 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+        <b>Sin traducir todavía:</b> ${p.map(escapeHtml).join(' · ')}.
+        <span class="block text-xs text-amber-800 mt-1">Toca Editar y escríbelo en español: la libreta lo aprende y lo traducirá sola en las próximas recetas.</span>
+      </div>`;
     }
 
     function renderReadyBar(recipe) {
@@ -1047,7 +1106,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261215181629';
+    const APP_VERSION = '20261215183851';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1301,6 +1360,7 @@
         mainEl.innerHTML = `
           <article class="bg-white rounded-3xl border border-paper-200 notebook-shadow overflow-hidden">
             ${renderReadyBar(recipe)}
+            ${renderTranslationNote(recipe)}
             <!-- Cabecera de la receta -->
             <div class="p-5 sm:p-7 border-b border-paper-200 bg-gradient-to-b from-paper-50/90 to-white">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -1507,6 +1567,7 @@
       if (btnEdit) {
         btnEdit.addEventListener('click', () => {
           state.editMode = true;
+          snapshotForLearning(recipe);
           renderMainRecipe();
         });
       }
@@ -1515,6 +1576,7 @@
       if (btnFinish) {
         btnFinish.addEventListener('click', () => {
           state.editMode = false;
+          learnFromEdits(getActiveRecipe());
           saveState();
           renderSidebar();
           renderMainRecipe();
