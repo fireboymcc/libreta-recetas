@@ -544,6 +544,7 @@
             state.extraItems = Array.isArray(parsed.extraItems) ? parsed.extraItems : [];
             state.whatsappPhone = parsed.whatsappPhone || '';
             state.includeRecipeNames = typeof parsed.includeRecipeNames === 'boolean' ? parsed.includeRecipeNames : true;
+            state.deletedRecipes = Array.isArray(parsed.deletedRecipes) ? parsed.deletedRecipes : [];
             return;
           }
         }
@@ -566,7 +567,8 @@
           selectedItems: state.selectedItems,
           extraItems: state.extraItems,
           whatsappPhone: state.whatsappPhone,
-          includeRecipeNames: state.includeRecipeNames
+          includeRecipeNames: state.includeRecipeNames,
+          deletedRecipes: state.deletedRecipes || []
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         schedulePush();
@@ -604,8 +606,15 @@
         selectedItems: state.selectedItems,
         extraItems: state.extraItems,
         whatsappPhone: state.whatsappPhone,
-        includeRecipeNames: state.includeRecipeNames
+        includeRecipeNames: state.includeRecipeNames,
+        deletedRecipes: state.deletedRecipes || []
       };
+    }
+    // Recetas borradas: se recuerdan para que otro celular no las vuelva a subir
+    function absorbDeleted(remote) {
+      const del = new Set([...(state.deletedRecipes || []), ...((remote && remote.deletedRecipes) || [])]);
+      state.deletedRecipes = [...del].slice(-500);
+      state.recipes = state.recipes.filter(r => !del.has(r.id));
     }
 
     function setSyncStatus(s) {
@@ -647,6 +656,7 @@
 
     // Une cambios de otro celular hechos desde nuestra última sincronización
     function mergeForPush(remote, sinceRev) {
+      absorbDeleted(remote);
       const localIds = new Set(state.recipes.map(r => r.id));
       const remoteById = new Map((remote.recipes || []).map(r => [r.id, r]));
       state.recipes = state.recipes.map(l => {
@@ -656,7 +666,7 @@
         return { ...base, comments: mergeComments(l.comments, r.comments) };
       });
       (remote.recipes || []).forEach(r => {
-        if (!localIds.has(r.id) && (r.updatedAt || 0) > sinceRev) state.recipes.push(r);
+        if (!localIds.has(r.id) && (r.updatedAt || 0) > sinceRev && !(state.deletedRecipes || []).includes(r.id)) state.recipes.push(r);
       });
     }
 
@@ -676,6 +686,8 @@
     function applyRemote(data, rev, merge) {
       syncApplying = true;
       state.recipes = merge ? mergeRecipes(state.recipes, data.recipes || []) : (data.recipes || state.recipes);
+      if (!merge) state.deletedRecipes = [];
+      absorbDeleted(data);
       state.selectedItems = merge ? { ...data.selectedItems, ...state.selectedItems } : (data.selectedItems || {});
       if (merge) {
         const ids = new Set((data.extraItems || []).map(x => x.id));
@@ -1106,7 +1118,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261215183851';
+    const APP_VERSION = '20261215191445';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1768,6 +1780,7 @@
             () => {
               recipe.categories.forEach(c => c.items.forEach(i => delete state.selectedItems[i.id]));
               state.recipes = state.recipes.filter(r => r.id !== recipe.id);
+              state.deletedRecipes = [...(state.deletedRecipes || []), recipe.id];
               state.activeRecipeId = state.recipes[0] ? state.recipes[0].id : null;
               state.editMode = false;
               saveState();
