@@ -8,7 +8,7 @@
 <style>body{font:16px system-ui,sans-serif;color:#555;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f7f4ed}</style>
 </head>
 <body>
-<p id="msg">Abriendo en el navegador…</p>
+<p id="msg" style="text-align:center">Cargando…</p>
 <script>
   // Redirige solo a buscadores y tiendas conocidas. Al ser una redirección (no un toque directo),
   // el iPhone la abre en el navegador y no en la app de Google o de la tienda.
@@ -16,7 +16,18 @@
     var PERMITIDOS = ['www.google.com', 'www.google.com.mx', 'www.walmart.com.mx', 'www.amazon.com.mx', 'listado.mercadolibre.com.mx', 'www.soriana.com', 'www.chedraui.com.mx'];
     try {
       var u = new URL(new URLSearchParams(location.search).get('u') || '');
-      if (u.protocol === 'https:' && PERMITIDOS.indexOf(u.hostname) !== -1) { location.replace(u.href); return; }
+      if (u.protocol === 'https:' && PERMITIDOS.indexOf(u.hostname) !== -1) {
+        var m = document.getElementById('msg');
+        m.innerHTML = '';
+        var a = document.createElement('a'); a.href = u.href; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'Toca aquí para abrir';
+        a.style.cssText = 'display:inline-block;padding:14px 22px;border-radius:14px;background:#009a3d;color:#fff;font-weight:600;text-decoration:none';
+        m.appendChild(a);
+        var back = document.createElement('a'); back.href = './'; back.textContent = 'Volver a la libreta';
+        back.style.cssText = 'display:block;margin-top:18px;color:#555;text-align:center';
+        m.appendChild(back);
+        return;
+      }
     } catch (e) {}
     document.getElementById('msg').textContent = 'Enlace no válido.';
   })();

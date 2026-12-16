@@ -996,13 +996,14 @@
       return n.length >= 2 ? n : '';
     }
 
-    // Abre en el navegador (pasando por ir.html para que el iPhone no salte a la app de Google o de la tienda)
-    function viaBrowser(url) { return 'ir.html?u=' + encodeURIComponent(url); }
+    // Enlace directo: al salir del sitio de la libreta, el iPhone lo abre en el navegador
+    // (pasar por una página intermedia no funciona en la app de pantalla de inicio: se quedaba atorada)
+    function viaBrowser(url) { return url; }
     function openIngredientInfo(name) {
       const q = encodeURIComponent;
       document.getElementById('ingredient-name').textContent = name;
-      document.getElementById('ing-what').href = viaBrowser('https://www.google.com/search?q=' + q('qué es ' + name));
-      document.getElementById('ing-where').href = viaBrowser('https://www.google.com/search?q=' + q('dónde comprar ' + name + ' cerca de mí'));
+      document.getElementById('ing-what').href = viaBrowser('https://www.google.com.mx/search?q=' + q('qué es ' + name));
+      document.getElementById('ing-where').href = viaBrowser('https://www.google.com.mx/search?q=' + q('dónde comprar ' + name + ' cerca de mí'));
       document.getElementById('ing-walmart').href = viaBrowser('https://www.walmart.com.mx/search?q=' + q(name));
       document.getElementById('ing-amazon').href = viaBrowser('https://www.amazon.com.mx/s?k=' + q(name));
       document.getElementById('ing-meli').href = viaBrowser('https://listado.mercadolibre.com.mx/' + q(name.replace(/\s+/g, '-')));
@@ -1216,7 +1217,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216155231';
+    const APP_VERSION = '20261216162858';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
