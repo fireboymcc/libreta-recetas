@@ -666,7 +666,7 @@
         return { ...base, comments: mergeComments(l.comments, r.comments) };
       });
       (remote.recipes || []).forEach(r => {
-        if (!localIds.has(r.id) && (r.updatedAt || 0) > sinceRev && !(state.deletedRecipes || []).includes(r.id)) state.recipes.push(r);
+        if (!localIds.has(r.id) && !(state.deletedRecipes || []).includes(r.id)) state.recipes.push(r);
       });
     }
 
@@ -1118,7 +1118,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216051103';
+    const APP_VERSION = '20261216150109';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
