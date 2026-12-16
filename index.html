@@ -1263,7 +1263,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216165715';
+    const APP_VERSION = '20261216170244';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1279,7 +1279,7 @@
     setInterval(() => { if (!document.hidden) checkAppUpdate(); }, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAppUpdate(); });
     // iPhone (app en pantalla de inicio): al volver a la app no siempre llega visibilitychange
-    window.addEventListener('pageshow', () => { checkAppUpdate(); if (typeof pullNow === 'function') pullNow(); });
+    window.addEventListener('pageshow', () => { checkAppUpdate(); if (typeof pullNow === 'function') pullNow(); if (typeof loadCalendario === 'function') loadCalendario(); });
     window.addEventListener('focus', () => checkAppUpdate());
     setTimeout(checkAppUpdate, 3000);
 
@@ -1297,7 +1297,8 @@
         if (getFamilyCode()) {
           const ind = document.getElementById('ptr-indicator');
           if (ind) ind.textContent = 'Buscando recetas nuevas en Cookidoo…';
-          await Promise.race([cookidooCall('importar'), new Promise(r => setTimeout(r, 15000))]);
+          const r = await Promise.race([cookidooCall('importar'), new Promise(r => setTimeout(r, 15000))]);
+          if (r && Array.isArray(r.calendario)) saveCalendario(r.calendario);
         }
       } catch (e) { /* sin conexión: recarga igual */ }
       location.replace(location.pathname + '?v=' + ver + '&r=' + Date.now());
@@ -1563,6 +1564,76 @@
       const t = new Date(y, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' });
       return t.charAt(0).toUpperCase() + t.slice(1);
     }
+    // === CALENDARIO "MI SEMANA" DE COOKIDOO (tal cual Cookidoo: día, foto y tiempo) ===
+    const CAL_KEY = 'cookidoo_calendario';
+    function getCalendario() {
+      try { const c = JSON.parse(localStorage.getItem(CAL_KEY) || 'null'); return Array.isArray(c) ? c : null; } catch (e) { return null; }
+    }
+    function saveCalendario(cal) {
+      try { localStorage.setItem(CAL_KEY, JSON.stringify(cal || [])); } catch (e) {}
+    }
+    let calLoading = false;
+    async function loadCalendario() {
+      if (calLoading || !getFamilyCode()) return;
+      calLoading = true;
+      try {
+        const r = await cookidooCall('calendario');
+        if (r && Array.isArray(r.calendario)) {
+          const antes = localStorage.getItem(CAL_KEY);
+          saveCalendario(r.calendario);
+          if (antes !== localStorage.getItem(CAL_KEY) && state.view === 'home' && !state.editMode) renderMainRecipe();
+        }
+      } catch (e) { /* sin conexión: se usa lo guardado */ }
+      calLoading = false;
+    }
+    function fmtTotalTime(t) {
+      const sec = Math.round(Number(t) || 0);
+      if (!sec) return '';
+      const min = Math.round(sec / 60);
+      const h = Math.floor(min / 60), m = min % 60;
+      return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+    }
+    function calDayTitle(day) {
+      if (day === localDay(0)) return 'Cocinar hoy';
+      if (day === localDay(1)) return 'Mañana';
+      const [y, m, d] = day.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
+    }
+    function calFindRecipe(it) {
+      const n = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      return state.recipes.find(r => r.cookidooId && r.cookidooId === it.cookidooId)
+        || state.recipes.find(r => n(r.title) === n(it.title) || (r.enTitle && n(r.enTitle) === n(it.title)));
+    }
+    function calRow(it) {
+      const rec = calFindRecipe(it);
+      const title = rec ? rec.title : it.title;
+      const time = fmtTotalTime(it.totalTime);
+      const href = 'https://cookidoo.mx/' + (it.custom ? 'created-recipes/es-MX/' : 'recipes/recipe/es-MX/') + encodeURIComponent(it.cookidooId);
+      const inner = `
+          ${it.img ? `<img src="${escapeHtml(it.img)}" alt="" loading="lazy" class="w-20 h-16 rounded-xl object-cover bg-paper-100 shrink-0">` : `<div class="w-20 h-16 rounded-xl bg-paper-100 shrink-0 flex items-center justify-center text-2xl">🍲</div>`}
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-gray-900 leading-snug truncate">${escapeHtml(title || 'Receta')}</div>
+            <div class="text-sm text-gray-500 mt-0.5">${escapeHtml(time)}${rec && rec.ready ? ' · <span class="text-thermo-700 font-semibold">✓ Lista</span>' : ''}${rec ? '' : ' · <span class="text-gray-400">Abrir en Cookidoo</span>'}</div>
+          </div>`;
+      const cls = 'w-full text-left flex items-center gap-3 py-2.5 border-b border-paper-100 last:border-0';
+      return rec
+        ? `<button type="button" data-open-recipe="${rec.id}" class="${cls}">${inner}</button>`
+        : `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="${cls}">${inner}</a>`;
+    }
+    function calendarSection(cal) {
+      const hoy = localDay(0);
+      const dias = cal.filter(d => d.fecha >= hoy && (d.recetas || []).length);
+      if (!dias.length) return `<section class="bg-white rounded-3xl border border-paper-200 notebook-shadow p-5"><h3 class="text-xl font-bold text-gray-900">Mi semana</h3><p class="text-sm text-gray-500 mt-1">No hay recetas planeadas en Cookidoo para los próximos días.</p></section>`;
+      return `
+          <section class="bg-white rounded-3xl border border-paper-200 notebook-shadow p-5 sm:p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-1">Mi semana</h3>
+            ${dias.map(d => `
+            <div class="mt-4">
+              <h4 class="text-base font-semibold text-gray-800 mb-1">${escapeHtml(calDayTitle(d.fecha))}</h4>
+              ${[...d.recetas].reverse().map(calRow).join('')}
+            </div>`).join('')}
+          </section>`;
+    }
     function recipeCard(r) {
       let total = 0, sel = 0;
       r.categories.forEach(c => c.items.forEach(i => { total++; if (state.selectedItems[i.id]) sel++; }));
@@ -1585,14 +1656,18 @@
     }
     function renderHome(mainEl) {
       const today = localDay(0);
-      const proximas = state.recipes.filter(r => r.plannedFor && r.plannedFor >= localDay(-1))
+      const cal = getCalendario();
+      const proximas = cal ? [] : state.recipes.filter(r => r.plannedFor && r.plannedFor >= localDay(-1))
         .sort((a, b) => a.plannedFor.localeCompare(b.plannedFor));
+      const enCal = new Set();
+      if (cal) cal.filter(d => d.fecha >= today).forEach(d => (d.recetas || []).forEach(it => { const r = calFindRecipe(it); if (r) enCal.add(r.id); }));
       const proxIds = new Set(proximas.map(r => r.id));
-      const resto = state.recipes.filter(r => !proxIds.has(r.id))
+      const resto = state.recipes.filter(r => !proxIds.has(r.id) && !enCal.has(r.id))
         .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es'));
       const listas = state.recipes.filter(r => r.ready).length;
       const enLista = Object.values(state.selectedItems || {}).filter(Boolean).length + (state.extraItems || []).length;
-      const hoy = state.recipes.filter(r => r.plannedFor === today);
+      const hoyCal = cal ? ((cal.find(d => d.fecha === today) || {}).recetas || []) : null;
+      const hoy = hoyCal ? [...hoyCal].reverse().map(it => { const r = calFindRecipe(it); return { title: r ? r.title : it.title }; }) : state.recipes.filter(r => r.plannedFor === today);
       mainEl.innerHTML = `
         <div class="space-y-6">
           <section class="bg-white rounded-3xl border border-paper-200 notebook-shadow p-5 sm:p-7">
@@ -1604,6 +1679,7 @@
               <div class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-center"><div class="text-xl font-bold ${listas ? 'text-thermo-700' : 'text-gray-900'}">${listas}</div><div class="text-[11px] text-gray-500">listas para cocinar</div></div>
             </div>
           </section>
+          ${cal ? calendarSection(cal) : ''}
           ${proximas.length ? `
           <section>
             <h3 class="text-xs font-bold uppercase tracking-wider text-thermo-700 mb-2 px-1">Esta semana</h3>
@@ -1611,7 +1687,7 @@
           </section>` : ''}
           ${resto.length ? `
           <section>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 px-1">${proximas.length ? 'Otras recetas' : 'Todas las recetas'}</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 px-1">${(proximas.length || enCal.size) ? 'Otras recetas' : 'Todas las recetas'}</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${resto.map(recipeCard).join('')}</div>
           </section>` : ''}
         </div>`;
@@ -2366,6 +2442,7 @@
       renderMainRecipe();
       updateCartBadges();
       initSync();
+      loadCalendario();
 
       // Menú móvil
       document.getElementById('btn-mobile-menu').addEventListener('click', openMobileSidebar);
