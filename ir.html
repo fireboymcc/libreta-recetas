@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>Abriendo…</title>
+<style>body{font:16px system-ui,sans-serif;color:#555;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f7f4ed}</style>
+</head>
+<body>
+<p id="msg">Abriendo en el navegador…</p>
+<script>
+  // Redirige solo a buscadores y tiendas conocidas. Al ser una redirección (no un toque directo),
+  // el iPhone la abre en el navegador y no en la app de Google o de la tienda.
+  (function () {
+    var PERMITIDOS = ['www.google.com', 'www.google.com.mx', 'www.walmart.com.mx', 'www.amazon.com.mx', 'listado.mercadolibre.com.mx', 'www.soriana.com', 'www.chedraui.com.mx'];
+    try {
+      var u = new URL(new URLSearchParams(location.search).get('u') || '');
+      if (u.protocol === 'https:' && PERMITIDOS.indexOf(u.hostname) !== -1) { location.replace(u.href); return; }
+    } catch (e) {}
+    document.getElementById('msg').textContent = 'Enlace no válido.';
+  })();
+</script>
+</body>
+</html>
