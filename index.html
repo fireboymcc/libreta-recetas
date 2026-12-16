@@ -1217,7 +1217,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216162858';
+    const APP_VERSION = '20261216163747';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1246,6 +1246,14 @@
         if (m) ver = m[1];
       } catch (e) { /* sin conexión: recarga igual */ }
       try { if (typeof pushNow === 'function' && syncPending) await pushNow(); } catch (e) {}
+      // También pide a Cookidoo las recetas nuevas de Mi semana y la lista de compras (máximo 15 s)
+      try {
+        if (getFamilyCode()) {
+          const ind = document.getElementById('ptr-indicator');
+          if (ind) ind.textContent = 'Buscando recetas nuevas en Cookidoo…';
+          await Promise.race([cookidooCall('importar'), new Promise(r => setTimeout(r, 15000))]);
+        }
+      } catch (e) { /* sin conexión: recarga igual */ }
       location.replace(location.pathname + '?v=' + ver + '&r=' + Date.now());
     }
     (function setupPullToRefresh() {
