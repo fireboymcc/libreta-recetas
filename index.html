@@ -407,13 +407,13 @@
         </div>
         <button id="btn-ingredient-close" type="button" class="p-2 -m-1 rounded-full text-gray-400 hover:bg-paper-100" aria-label="Cerrar">✕</button>
       </div>
-      <div id="ing-desc" class="p-3 rounded-2xl bg-paper-50 border border-paper-200">
-        <p id="ing-desc-text" class="text-sm text-gray-800 leading-snug">Buscando qué es…</p>
-        <p id="ing-desc-src" class="text-[11px] text-gray-400 mt-1 hidden">Fuente: Wikipedia</p>
-      </div>
-      <a id="ing-what" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 p-3 rounded-2xl border border-paper-200 hover:border-thermo-500/60 transition">
-        <span class="text-xl">❓</span><span><b class="block text-sm text-gray-900">¿Qué es?</b><span class="text-xs text-gray-500">Ver más en Google</span></span>
+      <a id="ing-what" href="#" role="button" class="flex items-center gap-3 p-3 rounded-2xl border border-paper-200 hover:border-thermo-500/60 transition">
+        <span class="text-xl">❓</span><span><b class="block text-sm text-gray-900">¿Qué es?</b><span class="text-xs text-gray-500">Ver la descripción aquí</span></span>
       </a>
+      <div id="ing-desc" class="hidden p-3 rounded-2xl bg-paper-50 border border-paper-200">
+        <p id="ing-desc-text" class="text-sm text-gray-800 leading-snug">Buscando qué es…</p>
+        <p class="text-[11px] text-gray-400 mt-1"><span id="ing-desc-src" class="hidden">Fuente: Wikipedia · </span><a id="ing-desc-google" target="_blank" rel="noopener noreferrer" class="underline">Ver más en Google</a></p>
+      </div>
       <a id="ing-where" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 p-3 rounded-2xl border border-paper-200 hover:border-thermo-500/60 transition">
         <span class="text-xl">📍</span><span><b class="block text-sm text-gray-900">¿Dónde comprarlo cerca?</b><span class="text-xs text-gray-500">Tiendas cercanas en Google</span></span>
       </a>
@@ -1006,16 +1006,23 @@
     function openIngredientInfo(name) {
       const q = encodeURIComponent;
       document.getElementById('ingredient-name').textContent = name;
-      document.getElementById('ing-what').href = viaBrowser('https://www.google.com.mx/search?q=' + q('qué es ' + name));
+      document.getElementById('ing-desc-google').href = viaBrowser('https://www.google.com.mx/search?q=' + q('qué es ' + name));
+      document.getElementById('ing-desc').classList.add('hidden');
+      ingCurrentName = name;
       document.getElementById('ing-where').href = viaBrowser('https://www.google.com.mx/search?q=' + q('dónde comprar ' + name + ' cerca de mí'));
       document.getElementById('ing-walmart').href = viaBrowser('https://www.walmart.com.mx/search?q=' + q(name));
       document.getElementById('ing-amazon').href = viaBrowser('https://www.amazon.com.mx/s?k=' + q(name));
       document.getElementById('ing-chedraui').href = viaBrowser('https://www.chedraui.com.mx/' + q(name) + '?_q=' + q(name) + '&map=ft');
-      loadIngredientDesc(name);
       const m = document.getElementById('modal-ingredient');
       m.classList.remove('hidden'); m.classList.add('flex');
     }
     let ingDescToken = 0;
+    let ingCurrentName = '';
+    document.getElementById('ing-what').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('ing-desc').classList.remove('hidden');
+      loadIngredientDesc(ingCurrentName);
+    });
     async function loadIngredientDesc(name) {
       const token = ++ingDescToken;
       const txt = document.getElementById('ing-desc-text');
@@ -1256,7 +1263,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216165240';
+    const APP_VERSION = '20261216165715';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
