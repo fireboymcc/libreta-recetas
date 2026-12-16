@@ -938,6 +938,19 @@
       </div>`;
     }
 
+    // Nombre del ingrediente sin cantidad, unidad ni preparación, para buscar "qué es" en Google
+    function ingredientQuery(item) {
+      let n = '';
+      {
+        n = String(item.text || '').split(',')[0];
+        n = n.replace(/^[\d\s.,½¼¾\/-]+/, '')
+             .replace(/^(g|kg|ml|l|cdas?|cditas?|cucharadas?|cucharaditas?|pizcas?|tazas?|piezas?|rebanadas?|dientes?|latas?|hojas?|ramitas?|manojos?|sobres?|paquetes?|frascos?|barras?)\b\.?\s*/i, '')
+             .replace(/^(de|del)\s+/i, '')
+             .replace(/\(.*?\)/g, '').trim();
+      }
+      return n.length >= 2 ? n : '';
+    }
+
     function renderReadyBar(recipe) {
       if (recipe.ready) {
         return `
@@ -1118,7 +1131,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216150109';
+    const APP_VERSION = '20261216150906';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1515,9 +1528,14 @@
                           }">
                           <input type="checkbox" data-toggle-item="${item.id}" ${checked ? 'checked' : ''}
                             class="mt-0.5 w-5 h-5 rounded-md border-gray-300 text-thermo-600 focus:ring-thermo-500 accent-thermo-600 shrink-0 cursor-pointer" />
-                          <span class="text-sm sm:text-[15px] leading-snug ${checked ? 'text-thermo-900 font-medium' : 'text-gray-800'}">
+                          <span class="flex-1 text-sm sm:text-[15px] leading-snug ${checked ? 'text-thermo-900 font-medium' : 'text-gray-800'}">
                             ${escapeHtml(item.text)}
                           </span>
+                          ${ingredientQuery(item) ? `<a href="https://www.google.com/search?q=${encodeURIComponent('qué es ' + ingredientQuery(item))}" target="_blank" rel="noopener noreferrer"
+                            data-what-is title="¿Qué es? Buscar en Google" aria-label="Qué es ${escapeHtml(ingredientQuery(item))}, buscar en Google"
+                            class="shrink-0 -my-1 -mr-1 w-7 h-7 inline-flex items-center justify-center rounded-full text-gray-300 hover:text-thermo-700 hover:bg-thermo-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5a2.5 2.5 0 114 2c-.8.6-1.5 1-1.5 2M12 17h.01"/></svg>
+                          </a>` : ''}
                         </label>
                       `;
                     }).join('')}
@@ -1660,6 +1678,7 @@
       }
 
       // Checkboxes de ingredientes en modo lectura
+      document.querySelectorAll('[data-what-is]').forEach(a => a.addEventListener('click', e => e.stopPropagation()));
       document.querySelectorAll('[data-toggle-item]').forEach(cb => {
         cb.addEventListener('change', (e) => {
           const id = e.target.getAttribute('data-toggle-item');
