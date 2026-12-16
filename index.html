@@ -1118,7 +1118,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261215191803';
+    const APP_VERSION = '20261216051103';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1381,7 +1381,7 @@
               <div class="text-xs ${isActive ? 'text-thermo-700/80' : 'text-gray-400'} mt-0.5">
                 ${totalInRecipe} ${totalInRecipe === 1 ? 'ingrediente' : 'ingredientes'}${visibleComments(recipe).length ? ` · ${visibleComments(recipe).length} ${visibleComments(recipe).length === 1 ? 'comentario' : 'comentarios'}` : ''}
               </div>
-              ${recipe.source === 'cookidoo' ? `<div class="text-[11px] text-gray-400 mt-0.5">De tu planificador de Cookidoo${recipe.plannedFor ? ' · ' + escapeHtml(recipe.plannedFor) : ''}</div>` : ''}
+              ${recipe.source === 'cookidoo' ? `<div class="text-[11px] text-gray-400 mt-0.5">${recipe.origen === 'compras' ? 'De tu lista de compras de Cookidoo' : 'De tu planificador de Cookidoo'}${recipe.plannedFor ? ' · ' + escapeHtml(recipe.plannedFor) : ''}</div>` : ''}
               ${recipe.ready ? `<div class="text-xs font-semibold text-thermo-700 mt-0.5 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-thermo-500"></span>Lista para cocinar</div>` : ''}
             </div>
             ${selectedInRecipe > 0 ? `
