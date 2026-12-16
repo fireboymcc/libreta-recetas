@@ -417,7 +417,7 @@
       <div class="grid grid-cols-3 gap-2">
         <a id="ing-walmart" target="_blank" rel="noopener noreferrer" class="text-center px-2 py-2.5 rounded-xl bg-paper-50 border border-paper-200 text-sm font-semibold text-gray-800 hover:border-thermo-500/60">Walmart</a>
         <a id="ing-amazon" target="_blank" rel="noopener noreferrer" class="text-center px-2 py-2.5 rounded-xl bg-paper-50 border border-paper-200 text-sm font-semibold text-gray-800 hover:border-thermo-500/60">Amazon</a>
-        <a id="ing-meli" target="_blank" rel="noopener noreferrer" class="text-center px-2 py-2.5 rounded-xl bg-paper-50 border border-paper-200 text-sm font-semibold text-gray-800 hover:border-thermo-500/60">Mercado Libre</a>
+        <a id="ing-chedraui" target="_blank" rel="noopener noreferrer" class="text-center px-2 py-2.5 rounded-xl bg-paper-50 border border-paper-200 text-sm font-semibold text-gray-800 hover:border-thermo-500/60">Chedraui</a>
       </div>
       <p class="text-[11px] text-gray-400">Se abre en el navegador del celular.</p>
     </div>
@@ -1006,7 +1006,7 @@
       document.getElementById('ing-where').href = viaBrowser('https://www.google.com.mx/search?q=' + q('dónde comprar ' + name + ' cerca de mí'));
       document.getElementById('ing-walmart').href = viaBrowser('https://www.walmart.com.mx/search?q=' + q(name));
       document.getElementById('ing-amazon').href = viaBrowser('https://www.amazon.com.mx/s?k=' + q(name));
-      document.getElementById('ing-meli').href = viaBrowser('https://listado.mercadolibre.com.mx/' + q(name.replace(/\s+/g, '-')));
+      document.getElementById('ing-chedraui').href = viaBrowser('https://www.chedraui.com.mx/' + q(name) + '?_q=' + q(name) + '&map=ft');
       const m = document.getElementById('modal-ingredient');
       m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -1217,7 +1217,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216163747';
+    const APP_VERSION = '20261216165118';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
