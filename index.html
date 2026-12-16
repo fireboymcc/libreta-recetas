@@ -407,8 +407,12 @@
         </div>
         <button id="btn-ingredient-close" type="button" class="p-2 -m-1 rounded-full text-gray-400 hover:bg-paper-100" aria-label="Cerrar">✕</button>
       </div>
+      <div id="ing-desc" class="p-3 rounded-2xl bg-paper-50 border border-paper-200">
+        <p id="ing-desc-text" class="text-sm text-gray-800 leading-snug">Buscando qué es…</p>
+        <p id="ing-desc-src" class="text-[11px] text-gray-400 mt-1 hidden">Fuente: Wikipedia</p>
+      </div>
       <a id="ing-what" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 p-3 rounded-2xl border border-paper-200 hover:border-thermo-500/60 transition">
-        <span class="text-xl">❓</span><span><b class="block text-sm text-gray-900">¿Qué es?</b><span class="text-xs text-gray-500">Buscar en Google</span></span>
+        <span class="text-xl">❓</span><span><b class="block text-sm text-gray-900">¿Qué es?</b><span class="text-xs text-gray-500">Ver más en Google</span></span>
       </a>
       <a id="ing-where" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 p-3 rounded-2xl border border-paper-200 hover:border-thermo-500/60 transition">
         <span class="text-xl">📍</span><span><b class="block text-sm text-gray-900">¿Dónde comprarlo cerca?</b><span class="text-xs text-gray-500">Tiendas cercanas en Google</span></span>
@@ -1007,8 +1011,43 @@
       document.getElementById('ing-walmart').href = viaBrowser('https://www.walmart.com.mx/search?q=' + q(name));
       document.getElementById('ing-amazon').href = viaBrowser('https://www.amazon.com.mx/s?k=' + q(name));
       document.getElementById('ing-chedraui').href = viaBrowser('https://www.chedraui.com.mx/' + q(name) + '?_q=' + q(name) + '&map=ft');
+      loadIngredientDesc(name);
       const m = document.getElementById('modal-ingredient');
       m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    let ingDescToken = 0;
+    async function loadIngredientDesc(name) {
+      const token = ++ingDescToken;
+      const txt = document.getElementById('ing-desc-text');
+      const src = document.getElementById('ing-desc-src');
+      const key = 'ing_desc_' + name.toLowerCase();
+      const show = (t, ok) => {
+        if (token !== ingDescToken) return;
+        txt.textContent = t;
+        src.classList.toggle('hidden', !ok);
+      };
+      let cached = null;
+      try { cached = localStorage.getItem(key); } catch (e) {}
+      if (cached) { show(cached, true); return; }
+      show('Buscando qué es…', false);
+      try {
+        const url = 'https://es.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&redirects=1&format=json&origin=*&gsrsearch=' + encodeURIComponent(name);
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8000);
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(t);
+        const data = await res.json();
+        const pages = Object.values((data.query && data.query.pages) || {});
+        const ext = pages.length ? String(pages[0].extract || '').replace(/\s*\([^)]*\)/g, '').trim() : '';
+        if (ext) {
+          try { localStorage.setItem(key, ext); } catch (e) {}
+          show(ext, true);
+        } else {
+          show('No encontré una descripción corta. Toca "Ver más en Google".', false);
+        }
+      } catch (e) {
+        show('No se pudo cargar la descripción. Toca "Ver más en Google".', false);
+      }
     }
     function closeIngredientInfo() {
       const m = document.getElementById('modal-ingredient');
@@ -1217,7 +1256,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216165118';
+    const APP_VERSION = '20261216165240';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
