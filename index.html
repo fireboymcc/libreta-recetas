@@ -86,7 +86,7 @@
         </button>
 
         <!-- Logo / Título -->
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div id="btn-logo-home" role="button" title="Inicio" class="flex items-center gap-2.5 min-w-0 cursor-pointer">
           <div class="w-9 h-9 rounded-xl bg-thermo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
@@ -527,6 +527,7 @@
     let state = {
       recipes: [],
       activeRecipeId: null,
+      view: 'home',
       selectedItems: {}, // { [itemId]: true }
       extraItems: [],    // [{ id, text }]
       whatsappPhone: '',
@@ -1135,7 +1136,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216151438';
+    const APP_VERSION = '20261216152432';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1376,7 +1377,7 @@
       }
 
       listEl.innerHTML = filtered.map(recipe => {
-        const isActive = recipe.id === state.activeRecipeId;
+        const isActive = state.view === 'recipe' && recipe.id === state.activeRecipeId;
         let selectedInRecipe = 0;
         let totalInRecipe = 0;
         recipe.categories.forEach(c => {
@@ -1413,8 +1414,96 @@
     }
 
     // Renderizar receta activa (Modo Lectura/Selección o Modo Edición)
+    // ---- Vista principal (inicio) ----
+    function localDay(offset = 0) {
+      const d = new Date(); d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function fmtPlanned(day) {
+      if (!day) return '';
+      if (day === localDay(0)) return 'Hoy';
+      if (day === localDay(1)) return 'Mañana';
+      if (day === localDay(-1)) return 'Ayer';
+      const [y, m, d] = day.split('-').map(Number);
+      const t = new Date(y, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' });
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    function recipeCard(r) {
+      let total = 0, sel = 0;
+      r.categories.forEach(c => c.items.forEach(i => { total++; if (state.selectedItems[i.id]) sel++; }));
+      const nCom = visibleComments(r).length;
+      const when = r.plannedFor ? fmtPlanned(r.plannedFor) : '';
+      return `
+        <button type="button" data-open-recipe="${r.id}"
+          class="text-left w-full p-4 rounded-2xl bg-white border ${r.ready ? 'border-thermo-500/60' : 'border-paper-200'} hover:border-thermo-500/60 hover:shadow-md transition flex flex-col gap-1.5 min-h-[104px]">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="font-semibold text-gray-900 leading-snug">${escapeHtml(r.title || 'Sin título')}</span>
+            ${sel ? `<span title="Ingredientes marcados para encargar" class="shrink-0 inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full text-xs font-bold bg-thermo-600 text-white">${sel}</span>` : ''}
+          </div>
+          <div class="text-xs text-gray-500">${total} ${total === 1 ? 'ingrediente' : 'ingredientes'}${nCom ? ` · 💬 ${nCom}` : ''}</div>
+          <div class="mt-auto flex flex-wrap gap-1.5">
+            ${when ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-paper-100 text-gray-700">📅 ${escapeHtml(when)}</span>` : ''}
+            ${r.origen === 'compras' ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-paper-100 text-gray-700">🛒 Lista de compras</span>` : ''}
+            ${r.ready ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-thermo-50 text-thermo-700">✓ Lista para cocinar</span>` : ''}
+          </div>
+        </button>`;
+    }
+    function renderHome(mainEl) {
+      const today = localDay(0);
+      const proximas = state.recipes.filter(r => r.plannedFor && r.plannedFor >= localDay(-1))
+        .sort((a, b) => a.plannedFor.localeCompare(b.plannedFor));
+      const proxIds = new Set(proximas.map(r => r.id));
+      const resto = state.recipes.filter(r => !proxIds.has(r.id))
+        .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'es'));
+      const listas = state.recipes.filter(r => r.ready).length;
+      const enLista = Object.values(state.selectedItems || {}).filter(Boolean).length + (state.extraItems || []).length;
+      const hoy = state.recipes.filter(r => r.plannedFor === today);
+      mainEl.innerHTML = `
+        <div class="space-y-6">
+          <section class="bg-white rounded-3xl border border-paper-200 notebook-shadow p-5 sm:p-7">
+            <h2 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Nuestra libreta</h2>
+            <p class="text-sm text-gray-500 mt-1">${hoy.length ? `Hoy toca: <b class="text-gray-800">${hoy.map(r => escapeHtml(r.title)).join(', ')}</b>` : 'Elige una receta para ver sus ingredientes.'}</p>
+            <div class="grid grid-cols-3 gap-2 mt-4">
+              <div class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-center"><div class="text-xl font-bold text-gray-900">${state.recipes.length}</div><div class="text-[11px] text-gray-500">recetas</div></div>
+              <button type="button" id="home-open-cart" class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-center hover:border-thermo-500/60 transition"><div class="text-xl font-bold text-gray-900">${enLista}</div><div class="text-[11px] text-gray-500">para encargar</div></button>
+              <div class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-center"><div class="text-xl font-bold ${listas ? 'text-thermo-700' : 'text-gray-900'}">${listas}</div><div class="text-[11px] text-gray-500">listas para cocinar</div></div>
+            </div>
+          </section>
+          ${proximas.length ? `
+          <section>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-thermo-700 mb-2 px-1">Esta semana</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${proximas.map(recipeCard).join('')}</div>
+          </section>` : ''}
+          ${resto.length ? `
+          <section>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 px-1">${proximas.length ? 'Otras recetas' : 'Todas las recetas'}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${resto.map(recipeCard).join('')}</div>
+          </section>` : ''}
+        </div>`;
+      mainEl.querySelectorAll('[data-open-recipe]').forEach(b => b.addEventListener('click', () => openRecipe(b.getAttribute('data-open-recipe'))));
+      const oc = document.getElementById('home-open-cart');
+      if (oc) oc.addEventListener('click', () => openCartModal());
+    }
+    function openRecipe(id) {
+      state.activeRecipeId = id;
+      state.view = 'recipe';
+      state.editMode = false;
+      saveState();
+      renderSidebar();
+      renderMainRecipe();
+      window.scrollTo(0, 0);
+    }
+    function goHome() {
+      if (state.editMode) return;
+      state.view = 'home';
+      renderSidebar();
+      renderMainRecipe();
+      window.scrollTo(0, 0);
+    }
+
     function renderMainRecipe() {
       const mainEl = document.getElementById('main-content');
+      if (state.view === 'home' && !state.editMode && state.recipes.length) { renderHome(mainEl); return; }
       const recipe = getActiveRecipe();
 
       if (!recipe) {
@@ -1445,6 +1534,9 @@
       if (!state.editMode) {
         // === MODO LECTURA Y SELECCIÓN ===
         mainEl.innerHTML = `
+          <button type="button" id="btn-go-home" class="mb-3 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-sm font-semibold text-thermo-700 hover:bg-thermo-50 transition">
+            ← Inicio
+          </button>
           <article class="bg-white rounded-3xl border border-paper-200 notebook-shadow overflow-hidden">
             ${renderReadyBar(recipe)}
             ${renderTranslationNote(recipe)}
@@ -1653,6 +1745,8 @@
       const recipe = getActiveRecipe();
       if (!recipe) return;
       bindRecipeExtras(recipe);
+      const goHomeBtn = document.getElementById('btn-go-home');
+      if (goHomeBtn) goHomeBtn.addEventListener('click', goHome);
 
       // Botón editar / finalizar edición
       const btnEdit = document.getElementById('btn-toggle-edit');
@@ -1863,6 +1957,7 @@
               state.recipes = state.recipes.filter(r => r.id !== recipe.id);
               state.deletedRecipes = [...(state.deletedRecipes || []), recipe.id];
               state.activeRecipeId = state.recipes[0] ? state.recipes[0].id : null;
+              state.view = 'home';
               state.editMode = false;
               saveState();
               updateCartBadges();
@@ -1893,6 +1988,7 @@
       };
       state.recipes.unshift(newRec);
       state.activeRecipeId = newRec.id;
+      state.view = 'recipe';
       state.editMode = true;
       saveState();
       renderSidebar();
@@ -2136,6 +2232,7 @@
       document.getElementById('btn-mobile-menu').addEventListener('click', openMobileSidebar);
       document.getElementById('btn-close-sidebar').addEventListener('click', closeMobileSidebar);
       document.getElementById('mobile-sidebar-overlay').addEventListener('click', closeMobileSidebar);
+      document.getElementById('btn-logo-home').addEventListener('click', goHome);
 
       // Delegación de clics en la lista lateral de recetas
       document.getElementById('recipe-list').addEventListener('click', (e) => {
@@ -2143,11 +2240,13 @@
         if (!btn) return;
         const id = btn.getAttribute('data-select-recipe');
         state.activeRecipeId = id;
+        state.view = 'recipe';
         state.editMode = false;
         saveState();
         renderSidebar();
         renderMainRecipe();
         closeMobileSidebar();
+        window.scrollTo(0, 0);
       });
 
       // Buscador
@@ -2283,6 +2382,7 @@
           };
           state.recipes.unshift(newRec);
           state.activeRecipeId = newRec.id;
+          state.view = 'recipe';
           state.editMode = false;
           showToast('Receta importada correctamente');
         }
