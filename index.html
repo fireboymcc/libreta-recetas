@@ -259,7 +259,6 @@
         <div id="cart-items-container" class="space-y-3">
           <!-- Renderizado dinámico -->
         </div>
-        <div id="cart-requested"></div>
 
         <!-- Opciones de WhatsApp -->
         <div class="bg-paper-50 border border-paper-200 rounded-2xl p-4 space-y-3">
@@ -652,7 +651,7 @@
       const out = { ...(a || {}) };
       Object.entries(b || {}).forEach(([id, r]) => { if (!out[id] || (r.upd || 0) > (out[id].upd || 0)) out[id] = r; });
       const limite = Date.now() - 30 * 864e5;
-      Object.keys(out).forEach(id => { if (out[id].status !== 'solicitado' && (out[id].upd || 0) < limite) delete out[id]; });
+      Object.keys(out).forEach(id => { if ((out[id].at || 0) < limite) delete out[id]; });
       return out;
     }
     function absorbDeleted(remote) {
@@ -1022,7 +1021,6 @@
       const r = (state.requested || {})[id];
       if (!r) return '';
       if (r.status === 'solicitado') return `<span class="ml-1 inline-block px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800 align-middle">📦 Solicitado ${fmtShortDate(r.at)}</span>`;
-      if (r.status === 'recibido') return `<span class="ml-1 inline-block px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-thermo-50 text-thermo-700 align-middle">✓ Recibido ${fmtShortDate(r.upd)}</span>`;
       return '';
     }
     // Al enviar por WhatsApp: lo marcado pasa a "solicitado" y sale de la lista para encargar
@@ -1038,40 +1036,6 @@
         else delete state.selectedItems[e.id];
       });
     }
-    function setRequestStatus(id, status) {
-      const r = state.requested && state.requested[id];
-      if (!r) return;
-      r.status = status; r.upd = Date.now();
-      if (status === 'cancelado') {
-        if (r.extra) state.extraItems.push({ id, text: r.text });
-        else state.selectedItems[id] = true;
-      }
-      saveState(); updateCartBadges(); renderSidebar(); renderMainRecipe(); renderCartModal();
-    }
-    function renderRequested() {
-      const el = document.getElementById('cart-requested');
-      if (!el) return;
-      const list = Object.entries(state.requested || {}).filter(([, r]) => r.status === 'solicitado').sort((a, b) => b[1].at - a[1].at);
-      if (!list.length) { el.innerHTML = ''; return; }
-      el.innerHTML = `
-        <div class="space-y-1.5 pt-2">
-          <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Ya solicitados · por llegar (${list.length})</h4>
-          ${list.map(([id, r]) => `
-            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-sm">
-              <div class="min-w-0">
-                <div class="text-gray-800">${escapeHtml(r.text)}</div>
-                <div class="text-[11px] text-gray-500">${fmtShortDate(r.at)}${r.by ? ' · ' + escapeHtml(r.by) : ''}${r.recipe ? ' · ' + escapeHtml(r.recipe) : ''}</div>
-              </div>
-              <div class="flex gap-1 shrink-0">
-                <button type="button" data-req-received="${id}" class="px-2 py-1 rounded-lg text-xs font-semibold bg-thermo-600 text-white">Llegó</button>
-                <button type="button" data-req-undo="${id}" title="No se pidió: regresar a la lista" class="px-2 py-1 rounded-lg text-xs font-semibold border border-paper-300 text-gray-600 bg-white">Deshacer</button>
-              </div>
-            </div>`).join('')}
-        </div>`;
-      el.querySelectorAll('[data-req-received]').forEach(b => b.addEventListener('click', () => setRequestStatus(b.getAttribute('data-req-received'), 'recibido')));
-      el.querySelectorAll('[data-req-undo]').forEach(b => b.addEventListener('click', () => setRequestStatus(b.getAttribute('data-req-undo'), 'cancelado')));
-    }
-
     function renderReadyBar(recipe) {
       if (recipe.ready) {
         return `
@@ -1252,7 +1216,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216155153';
+    const APP_VERSION = '20261216155231';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -2179,7 +2143,6 @@
       document.getElementById('check-include-recipes').checked = state.includeRecipeNames;
       document.getElementById('input-whatsapp-phone').value = state.whatsappPhone || localStorage.getItem('cookidoo_whatsapp_phone') || '';
       document.getElementById('whatsapp-preview').textContent = buildWhatsAppMessage();
-      renderRequested();
     }
 
     function openCartModal() {
