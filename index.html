@@ -44,6 +44,10 @@
     }
   </script>
   <style>
+    /* iPhone hace zoom si un campo tiene letra menor a 16px: lo evitamos en pantallas chicas */
+    @media (max-width: 640px) {
+      input[type="text"], input[type="tel"], input[type="search"], input:not([type]), textarea, select { font-size: 16px !important; }
+    }
     /* Estética sutil de libreta y scrollbars limpios */
     body {
       background-color: #f7f4ed;
@@ -217,7 +221,7 @@
 
   <!-- MODAL: Lista para encargar (WhatsApp) -->
   <div id="modal-cart" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
       <!-- Header -->
       <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50">
         <div class="flex items-center gap-2.5">
@@ -311,7 +315,7 @@
 
   <!-- MODAL: Importador rápido desde Cookidoo -->
   <div id="modal-importer" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
+    <div class="bg-white w-full sm:max-w-xl max-h-[92vh] max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal">
       <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between bg-paper-50">
         <div>
           <h3 class="font-bold text-gray-900 text-base">Importar desde Cookidoo</h3>
@@ -542,7 +546,7 @@
             state.activeRecipeId = parsed.activeRecipeId || parsed.recipes[0].id;
             state.selectedItems = parsed.selectedItems || {};
             state.extraItems = Array.isArray(parsed.extraItems) ? parsed.extraItems : [];
-            state.whatsappPhone = parsed.whatsappPhone || '';
+            state.whatsappPhone = parsed.whatsappPhone || localStorage.getItem('cookidoo_whatsapp_phone') || '';
             state.includeRecipeNames = typeof parsed.includeRecipeNames === 'boolean' ? parsed.includeRecipeNames : true;
             state.deletedRecipes = Array.isArray(parsed.deletedRecipes) ? parsed.deletedRecipes : [];
             return;
@@ -695,7 +699,7 @@
       } else {
         state.extraItems = data.extraItems || [];
       }
-      state.whatsappPhone = data.whatsappPhone ?? state.whatsappPhone;
+      state.whatsappPhone = data.whatsappPhone || state.whatsappPhone || localStorage.getItem('cookidoo_whatsapp_phone') || '';
       state.includeRecipeNames = data.includeRecipeNames ?? state.includeRecipeNames;
       if (!state.recipes.find(r => r.id === state.activeRecipeId)) {
         state.activeRecipeId = state.recipes[0] ? state.recipes[0].id : null;
@@ -1131,7 +1135,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261216150906';
+    const APP_VERSION = '20261216151438';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1957,7 +1961,7 @@
       }
 
       document.getElementById('check-include-recipes').checked = state.includeRecipeNames;
-      document.getElementById('input-whatsapp-phone').value = state.whatsappPhone;
+      document.getElementById('input-whatsapp-phone').value = state.whatsappPhone || localStorage.getItem('cookidoo_whatsapp_phone') || '';
       document.getElementById('whatsapp-preview').textContent = buildWhatsAppMessage();
     }
 
@@ -2185,7 +2189,12 @@
 
       document.getElementById('input-whatsapp-phone').addEventListener('input', (e) => {
         state.whatsappPhone = e.target.value;
+        try { localStorage.setItem('cookidoo_whatsapp_phone', e.target.value); } catch (err) {}
         saveState();
+      });
+      // Que el teclado no tape el campo del teléfono
+      document.getElementById('input-whatsapp-phone').addEventListener('focus', (e) => {
+        setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
       });
 
       // Vaciar toda la lista de compras
