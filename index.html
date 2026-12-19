@@ -427,6 +427,35 @@
     </div>
   </div>
 
+  <!-- Modal: pesar con la báscula de la Thermomix -->
+  <div id="modal-pesar" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl animate-modal max-h-[92vh] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
+      <div class="flex items-start justify-between gap-3 p-5 pb-2">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">⚖️ Báscula Thermomix</p>
+          <h3 id="pesar-title" class="font-bold text-gray-900 text-lg leading-snug">Agregar al refri o la despensa</h3>
+        </div>
+        <button id="btn-pesar-close" type="button" class="p-2 -m-1 rounded-full text-gray-400 hover:bg-paper-100" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="overflow-y-auto px-5 space-y-4 pb-3">
+        <div id="pesar-body" class="space-y-4"></div>
+        <div id="envase-form" class="hidden rounded-2xl border border-dashed border-thermo-500/60 p-3 space-y-2">
+          <p class="text-sm font-semibold text-gray-900">Guardar un recipiente</p>
+          <p class="text-xs text-gray-500">Pon el recipiente vacío en la báscula (sin Tara) y escribe lo que marca. Se guarda para los dos celulares.</p>
+          <div class="flex gap-2">
+            <input id="envase-name" type="text" autocomplete="off" placeholder="Ej. Frasco del arroz" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-paper-200 bg-paper-50 text-[16px]">
+            <input id="envase-tara" type="text" inputmode="decimal" placeholder="g" class="w-20 px-3 py-2 rounded-xl border border-paper-200 bg-paper-50 text-[16px] text-center">
+          </div>
+          <button id="btn-envase-save" type="button" class="px-3 py-2 rounded-xl text-sm font-semibold text-white bg-thermo-600 hover:bg-thermo-700">Guardar recipiente</button>
+        </div>
+      </div>
+      <div class="flex gap-2 p-5 pt-3 border-t border-paper-100">
+        <button id="btn-pesar-del" type="button" class="hidden px-4 py-3 rounded-xl border border-paper-300 text-gray-700 text-sm font-semibold">Ya no hay</button>
+        <button id="btn-pesar-save" type="button" class="flex-1 px-4 py-3 rounded-xl bg-thermo-600 hover:bg-thermo-700 text-white font-bold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast de notificaciones -->
   <!-- Modal: libreta familiar compartida -->
   <div id="modal-sync" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4">
@@ -559,7 +588,9 @@
       activeRecipeId: null,
       view: 'home',
       requested: {},
-      pantry: {},        // { [id]: { name, by, at, upd, deleted } } ingredientes que tenemos
+      pantry: {},        // { [id]: { name, qty, unit, lugar, caduca, by, at, upd, deleted } } lo que hay en casa
+      envases: {},       // { [id]: { name, tara, upd, deleted } } recipientes pesados
+      cocinadas: {},     // { [recipeId]: { at, by, upd } }
       selectedItems: {}, // { [itemId]: true }
       extraItems: [],    // [{ id, text }]
       whatsappPhone: '',
@@ -584,6 +615,8 @@
             state.deletedRecipes = Array.isArray(parsed.deletedRecipes) ? parsed.deletedRecipes : [];
             state.requested = parsed.requested && typeof parsed.requested === 'object' ? parsed.requested : {};
             state.pantry = parsed.pantry && typeof parsed.pantry === 'object' ? parsed.pantry : {};
+            state.envases = parsed.envases && typeof parsed.envases === 'object' ? parsed.envases : {};
+            state.cocinadas = parsed.cocinadas && typeof parsed.cocinadas === 'object' ? parsed.cocinadas : {};
             return;
           }
         }
@@ -609,7 +642,9 @@
           includeRecipeNames: state.includeRecipeNames,
           deletedRecipes: state.deletedRecipes || [],
           requested: state.requested || {},
-          pantry: state.pantry || {}
+          pantry: state.pantry || {},
+          envases: state.envases || {},
+          cocinadas: state.cocinadas || {}
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         schedulePush();
@@ -650,7 +685,9 @@
         includeRecipeNames: state.includeRecipeNames,
         deletedRecipes: state.deletedRecipes || [],
         requested: state.requested || {},
-        pantry: state.pantry || {}
+        pantry: state.pantry || {},
+        envases: state.envases || {},
+        cocinadas: state.cocinadas || {}
       };
     }
     // Recetas borradas: se recuerdan para que otro celular no las vuelva a subir
@@ -716,6 +753,8 @@
       absorbDeleted(remote);
       state.requested = mergeRequested(state.requested, remote.requested);
       state.pantry = mergePantry(state.pantry, remote.pantry);
+      state.envases = mergePantry(state.envases, remote.envases);
+      state.cocinadas = mergePantry(state.cocinadas, remote.cocinadas);
       const localIds = new Set(state.recipes.map(r => r.id));
       const remoteById = new Map((remote.recipes || []).map(r => [r.id, r]));
       state.recipes = state.recipes.map(l => {
@@ -749,6 +788,8 @@
       absorbDeleted(data);
       state.requested = merge ? mergeRequested(state.requested, data.requested) : (data.requested || {});
       state.pantry = merge ? mergePantry(state.pantry, data.pantry) : (data.pantry || {});
+      state.envases = merge ? mergePantry(state.envases, data.envases) : (data.envases || {});
+      state.cocinadas = merge ? mergePantry(state.cocinadas, data.cocinadas) : (data.cocinadas || {});
       state.selectedItems = merge ? { ...data.selectedItems, ...state.selectedItems } : (data.selectedItems || {});
       if (merge) {
         const ids = new Set((data.extraItems || []).map(x => x.id));
@@ -1193,6 +1234,10 @@
     }
 
     function bindRecipeExtras(recipe) {
+      const cookedBtn = document.getElementById('btn-cooked');
+      if (cookedBtn) cookedBtn.addEventListener('click', () => cociné(recipe));
+      const undoBtn = document.getElementById('btn-cooked-undo');
+      if (undoBtn) undoBtn.addEventListener('click', deshacerCociné);
       const readyBtn = document.getElementById('btn-ready-toggle');
       if (readyBtn) readyBtn.addEventListener('click', () => {
         if (recipe.ready) {
@@ -1280,7 +1325,7 @@
 
 
     /* ================= ACTUALIZACIÓN AUTOMÁTICA DE LA APP ================= */
-    const APP_VERSION = '20261219050000';
+    const APP_VERSION = '20261219180000';
     async function checkAppUpdate() {
       try {
         const res = await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' });
@@ -1671,8 +1716,12 @@
           </div>
         </button>`;
     }
-    /* ===================== ¿QUÉ COCINO CON LO QUE TENGO? ===================== */
+    /* ===================== REFRI Y DESPENSA + ¿QUÉ COCINO? ===================== */
+    // Cada cosa en casa: { name, qty, unit ('g'|'ml'|'pz'|''), lugar ('refri'|'despensa'|'congelador'), caduca 'AAAA-MM-DD', by, at, upd, deleted }
+    // Recipientes con su tara: state.envases { id: { name, tara (g), upd, deleted } }
+    // Recetas cocinadas: state.cocinadas { recipeId: { at, by, upd } }
     const BASICOS = ['sal', 'pimienta', 'agua', 'aceite', 'azucar', 'hielo'];
+    const LUGARES = { refri: '🧊 Refri', despensa: '🥫 Despensa', congelador: '❄️ Congelador' };
     function normTxt(t) {
       return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
     }
@@ -1691,9 +1740,49 @@
         || (Math.min(x.length, w.length) >= 4 && w.startsWith(x) && w.length - x.length <= 2);
       return q.length > 0 && q.every(w => itemWords.some(x => parecida(x, w)));
     }
+    // Cantidad al inicio del ingrediente de la receta: "200 g de arroz", "1 kg pollo", "2 huevos", "½ l leche"
+    function cantidadReceta(txt) {
+      const t = String(txt || '').trim().toLowerCase().replace(/½/g, '0.5').replace(/¼/g, '0.25').replace(/¾/g, '0.75');
+      const m = t.match(/^(\d+(?:[.,]\d+)?)(?:\s*-\s*\d+(?:[.,]\d+)?)?\s*(kg|kilos?|g|gr|grs|gramos?|ml|mililitros?|l|lt|litros?)?(?=\s|$)/);
+      if (!m) return null;
+      let n = parseFloat(m[1].replace(',', '.'));
+      const u = m[2] || '';
+      if (/^k/.test(u)) return { qty: n * 1000, unit: 'g' };
+      if (/^(g|gr)/.test(u)) return { qty: n, unit: 'g' };
+      if (/^m/.test(u)) return { qty: n, unit: 'ml' };
+      if (/^l/.test(u)) return { qty: n * 1000, unit: 'ml' };
+      return { qty: n, unit: 'pz' };
+    }
+    // g y ml se comparan como si fueran iguales (1 ml ≈ 1 g), piezas solo con piezas
+    function mismaUnidad(a, b) { return a === b || (a !== 'pz' && b !== 'pz' && a && b); }
+    function fmtCant(qty, unit) {
+      if (qty == null || qty === '' || isNaN(qty)) return '';
+      if (unit === 'pz') return `${Math.round(qty * 10) / 10} pz`;
+      if (qty >= 1000) return `${Math.round(qty / 100) / 10} ${unit === 'ml' ? 'l' : 'kg'}`;
+      return `${Math.round(qty)} ${unit || 'g'}`;
+    }
+    function diasPara(dia) {
+      if (!dia) return null;
+      const [y, m, d] = dia.split('-').map(Number);
+      const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      return Math.round((new Date(y, m - 1, d) - hoy) / 864e5);
+    }
+    function fmtCaduca(dia) {
+      const n = diasPara(dia);
+      if (n == null) return '';
+      if (n < 0) return 'ya caducó';
+      if (n === 0) return 'caduca hoy';
+      if (n === 1) return 'caduca mañana';
+      if (n <= 7) return `caduca en ${n} días`;
+      return 'caduca ' + new Date(dia + 'T12:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    }
     function pantryList() {
       return Object.entries(state.pantry || {}).filter(([, v]) => v && !v.deleted && v.name)
         .map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    }
+    function envasesList() {
+      return Object.entries(state.envases || {}).filter(([, v]) => v && !v.deleted && v.name)
+        .map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
     }
     function addPantry(texto) {
       const by = (localStorage.getItem(USER_NAME_KEY) || '').trim();
@@ -1714,59 +1803,339 @@
       state.pantry[id] = { ...p, deleted: true, upd: Date.now() };
       saveState();
     }
+    // Ingredientes de una receta, ya limpios para buscarlos
+    function itemsDeReceta(r) {
+      const items = [];
+      (r.categories || []).forEach(c => (c.items || []).forEach(i => {
+        if (!i.text || !i.text.trim()) return;
+        // Solo el nombre: sin paréntesis, sin lo que va después de la coma ni "sin …" (p. ej. "mantequilla sin sal")
+        const words = terminos(String(i.text).replace(/\([^)]*\)/g, ' ').split(',')[0].split(/\s+sin\s+/i)[0]);
+        items.push({ txt: i.text, words, cant: cantidadReceta(i.text), basico: words.some(w => BASICOS.includes(w)) });
+      }));
+      return items;
+    }
+    function analizarReceta(r, tengo) {
+      const items = itemsDeReceta(r);
+      const usados = new Map();
+      const faltan = [], noAlcanza = [], porCaducar = [];
+      let cubiertos = 0, necesarios = 0;
+      items.forEach(it => {
+        if (!it.basico) necesarios++;
+        const hits = tengo.filter(p => coincide(it.words, p.name));
+        if (!hits.length) { if (!it.basico) faltan.push(it.txt); return; }
+        cubiertos++;
+        hits.forEach(p => usados.set(p.id, p));
+        const p = hits[0];
+        if (it.cant && p.qty != null && p.qty !== '' && mismaUnidad(it.cant.unit, p.unit) && Number(p.qty) < it.cant.qty) {
+          noAlcanza.push({ name: p.name, tienes: fmtCant(Number(p.qty), p.unit), pide: fmtCant(it.cant.qty, it.cant.unit) });
+        }
+        const dc = diasPara(p.caduca);
+        if (dc != null && dc <= 3 && !porCaducar.find(x => x.id === p.id)) porCaducar.push(p);
+      });
+      return { r, items, usa: [...usados.values()].map(p => p.name), faltan, noAlcanza, porCaducar, cubiertos, necesarios };
+    }
     function buscarConLoQueTengo() {
       const tengo = pantryList();
       if (!tengo.length) return [];
-      return state.recipes.map(r => {
-        const items = [];
-        (r.categories || []).forEach(c => (c.items || []).forEach(i => { if (i.text && i.text.trim()) items.push(i.text); }));
-        const usados = new Set();
-        let cubiertos = 0;
-        const faltan = [];
-        items.forEach(txt => {
-          // Solo el nombre: sin paréntesis, sin lo que va después de la coma ni "sin …" (p. ej. "mantequilla sin sal")
-          const words = terminos(String(txt).replace(/\([^)]*\)/g, ' ').split(',')[0].split(/\s+sin\s+/i)[0]);
-          const hits = tengo.filter(p => coincide(words, p.name));
-          hits.forEach(p => usados.add(p.name));
-          if (hits.length) cubiertos++;
-          else if (!words.some(w => BASICOS.includes(w)) ) faltan.push(txt);
-        });
-        return { r, usa: tengo.filter(p => usados.has(p.name)).map(p => p.name), faltan, total: items.length, cubiertos };
-      }).filter(x => x.usa.length)
+      return state.recipes.map(r => analizarReceta(r, tengo)).filter(x => x.usa.length)
         .sort((a, b) => b.usa.length - a.usa.length || a.faltan.length - b.faltan.length || (a.r.title || '').localeCompare(b.r.title || '', 'es'));
     }
+
+    /* ---------- Sugerencias proactivas: funcionan aunque no anoten nada ---------- */
+    function sugerencias() {
+      const tengo = pantryList();
+      const cal = getCalendario();
+      const hoy = localDay(0), manana = localDay(1);
+      const planeadas = new Map();
+      if (cal) cal.forEach(d => (d.recetas || []).forEach(it => { const r = calFindRecipe(it); if (r && !planeadas.has(r.id)) planeadas.set(r.id, d.fecha); }));
+      state.recipes.forEach(r => { if (r.plannedFor && !planeadas.has(r.id)) planeadas.set(r.id, r.plannedFor); });
+      const encargadas = new Set(Object.values(state.requested || {}).map(x => normTxt(x.recipe)).filter(Boolean));
+      const lista = state.recipes.map(r => {
+        const a = analizarReceta(r, tengo);
+        const razones = [];
+        let score = 0;
+        const dia = planeadas.get(r.id);
+        if (dia === hoy) { score += 50; razones.push('📅 Está en tu semana para hoy'); }
+        else if (dia === manana) { score += 20; razones.push('📅 Está planeada para mañana'); }
+        if (r.ready) { score += 40; razones.push('✓ Ya marcaron "Ingredientes listos"'); }
+        if (a.porCaducar.length) {
+          score += 35 + 5 * a.porCaducar.length;
+          razones.push('⏰ Usa ' + a.porCaducar.map(p => `${p.name} (${fmtCaduca(p.caduca)})`).join(', '));
+        }
+        if (tengo.length && a.usa.length && a.necesarios) {
+          score += Math.round(30 * a.cubiertos / Math.max(1, a.cubiertos + a.faltan.length));
+          if (!a.faltan.length && !a.noAlcanza.length) { score += 30; razones.push('🏠 Tienes todo en casa'); }
+          else if (!a.faltan.length) { score += 15; razones.push('🏠 Tienes todos los ingredientes'); }
+          else razones.push(`🏠 Tienes ${a.usa.length} de lo que pide · ${a.faltan.length === 1 ? 'falta 1' : `faltan ${a.faltan.length}`}`);
+        }
+        if (a.noAlcanza.length) { score -= 10; razones.push('⚖️ No alcanza: ' + a.noAlcanza.map(x => `${x.name} (tienes ${x.tienes}, pide ${x.pide})`).join(', ')); }
+        if (encargadas.has(normTxt(r.title))) { score += 10; razones.push('📦 Ya encargaron ingredientes'); }
+        const c = (state.cocinadas || {})[r.id];
+        const hace = c && c.at ? Math.floor((Date.now() - c.at) / 864e5) : null;
+        if (hace != null && hace < 5) { score -= 30; }
+        else if (hace != null && hace >= 21) { score += 5; razones.push(`🕰️ Hace ${hace} días que no la cocinan`); }
+        return { r, score, razones, a, hace };
+      });
+      let top = lista.filter(x => x.score > 0 && x.razones.length).sort((a, b) => b.score - a.score).slice(0, 3);
+      // Sin despensa ni planes: proponer las que llevan más tiempo sin cocinarse, para variar
+      if (!top.length) {
+        top = lista.filter(x => x.hace == null || x.hace >= 5)
+          .sort((a, b) => (a.hace == null ? 1e9 : a.hace) < (b.hace == null ? 1e9 : b.hace) ? 1 : -1)
+          .slice(0, 3).map(x => ({ ...x, razones: [x.hace == null ? '✨ Todavía no la han cocinado' : `🕰️ Hace ${x.hace} días que no la cocinan`] }));
+      }
+      return top;
+    }
+    function sugerenciasSection() {
+      if (!state.recipes.length) return '';
+      const top = sugerencias();
+      if (!top.length) return '';
+      const sinDespensa = !pantryList().length;
+      return `
+          <section class="bg-gradient-to-br from-thermo-50 to-white rounded-3xl border border-thermo-500/30 notebook-shadow p-5 sm:p-6">
+            <h3 class="text-xl font-bold text-gray-900">Te sugiero cocinar</h3>
+            <div class="mt-2">
+              ${top.map(x => `
+              <button type="button" data-open-recipe="${x.r.id}" class="w-full text-left py-3 border-b border-thermo-500/15 last:border-0">
+                <span class="font-semibold text-gray-900 leading-snug">${escapeHtml(x.r.title || 'Sin título')}</span>
+                <span class="block mt-1 space-y-0.5">${x.razones.map(t => `<span class="block text-xs text-gray-600">${escapeHtml(t)}</span>`).join('')}</span>
+              </button>`).join('')}
+            </div>
+            ${sinDespensa ? `<p class="text-[11px] text-gray-500 mt-2">Si anotas o pesas lo que hay en el refri y la despensa, las sugerencias usan lo que tienes y lo que está por caducar.</p>` : ''}
+          </section>`;
+    }
+
+    /* ---------- Pesar con la báscula (tara) de la Thermomix ---------- */
+    let pesoEdit = null; // { id (si se edita), name, unit, lugar, envase, caducaDias, caduca }
+    function openPesar(id, nombre) {
+      const p = id ? (state.pantry || {})[id] : null;
+      pesoEdit = p ? { id, name: p.name, unit: p.unit || 'g', lugar: p.lugar || 'despensa', envase: '', caduca: p.caduca || '', qty: p.qty }
+        : { id: null, name: nombre || '', unit: 'g', lugar: 'refri', envase: '', caduca: '', qty: '' };
+      renderPesar();
+      const m = document.getElementById('modal-pesar');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      setTimeout(() => { const el = document.getElementById(pesoEdit.name ? 'pesar-qty' : 'pesar-name'); if (el) el.focus({ preventScroll: true }); }, 50);
+    }
+    function closePesar() {
+      const m = document.getElementById('modal-pesar');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      pesoEdit = null;
+    }
+    function leerPesar() {
+      if (!pesoEdit) return;
+      const g = id => document.getElementById(id);
+      if (g('pesar-name')) pesoEdit.name = g('pesar-name').value;
+      if (g('pesar-qty')) pesoEdit.qty = g('pesar-qty').value;
+      if (g('pesar-caduca')) pesoEdit.caduca = g('pesar-caduca').value;
+    }
+    function renderPesar() {
+      const e = pesoEdit;
+      const envs = envasesList();
+      const env = envs.find(x => x.id === e.envase);
+      const bruto = parseFloat(String(e.qty).replace(',', '.'));
+      const neto = env && !isNaN(bruto) ? Math.max(0, bruto - Number(env.tara || 0)) : null;
+      const chip = (attr, val, actual, label) => `<button type="button" ${attr}="${val}" class="px-3 py-1.5 rounded-full text-sm font-semibold border ${actual === val ? 'bg-thermo-600 text-white border-thermo-600' : 'bg-white text-gray-700 border-paper-200'}">${label}</button>`;
+      const cadDias = [['', 'Sin fecha'], [2, '2 días'], [5, '5 días'], [7, '1 semana'], [30, '1 mes']];
+      document.getElementById('pesar-body').innerHTML = `
+        <label class="block">
+          <span class="text-xs font-semibold text-gray-500 uppercase">¿Qué es?</span>
+          <input id="pesar-name" type="text" autocomplete="off" value="${escapeHtml(e.name)}" placeholder="Ej. arroz, pechuga de pollo"
+            class="mt-1 w-full px-3 py-2.5 rounded-xl border border-paper-200 bg-paper-50 text-[16px] focus:outline-none focus:ring-2 focus:ring-thermo-500/40">
+        </label>
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase">¿Dónde está?</span>
+          <div class="mt-1 flex flex-wrap gap-1.5">${Object.entries(LUGARES).map(([k, v]) => chip('data-lugar', k, e.lugar, v)).join('')}</div>
+        </div>
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase">¿Cómo lo cuentas?</span>
+          <div class="mt-1 flex flex-wrap gap-1.5">${chip('data-unit', 'g', e.unit, '⚖️ Gramos')}${chip('data-unit', 'ml', e.unit, '💧 Mililitros')}${chip('data-unit', 'pz', e.unit, '🔢 Piezas')}</div>
+        </div>
+        ${e.unit !== 'pz' ? `
+        <div class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-sm text-gray-700 space-y-1">
+          <p class="font-semibold text-gray-900">Pésalo en la Thermomix</p>
+          <p>1. Abre la báscula en la pantalla de la Thermomix.</p>
+          <p>2. Pon el recipiente encima y toca <b>Tara</b> para que marque 0 g.</p>
+          <p>3. Agrega el alimento y escribe aquí lo que marca.</p>
+          <p class="text-xs text-gray-500">¿No quieres vaciar el frasco? Elige abajo un recipiente guardado: pesa todo junto y yo resto lo que pesa el recipiente.</p>
+        </div>
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase">Recipiente</span>
+          <div class="mt-1 flex flex-wrap gap-1.5">
+            ${chip('data-envase', '', e.envase, 'Usé Tara (0 g)')}
+            ${envs.map(x => chip('data-envase', x.id, e.envase, `${escapeHtml(x.name)} · ${Math.round(x.tara)} g`)).join('')}
+            <button type="button" id="pesar-nuevo-envase" class="px-3 py-1.5 rounded-full text-sm font-semibold border border-dashed border-thermo-500/60 text-thermo-700">+ Guardar recipiente</button>
+          </div>
+        </div>` : ''}
+        <label class="block">
+          <span class="text-xs font-semibold text-gray-500 uppercase">${e.unit === 'pz' ? '¿Cuántas piezas?' : env ? `Lo que marca la báscula (con ${escapeHtml(env.name)})` : `Lo que marca la báscula (${e.unit})`}</span>
+          <input id="pesar-qty" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(String(e.qty ?? ''))}" placeholder="${e.unit === 'pz' ? 'Ej. 6' : 'Ej. 850'}"
+            class="mt-1 w-full px-3 py-3 rounded-xl border border-paper-200 bg-white text-2xl font-bold text-center focus:outline-none focus:ring-2 focus:ring-thermo-500/40">
+          ${neto != null ? `<span class="block text-sm text-thermo-700 font-semibold mt-1 text-center">Alimento: ${fmtCant(neto, e.unit)} (le resté ${Math.round(env.tara)} g del recipiente)</span>` : ''}
+          <span class="block text-[11px] text-gray-400 mt-1 text-center">Puedes dejarlo vacío si no lo quieres pesar.</span>
+        </label>
+        <div>
+          <span class="text-xs font-semibold text-gray-500 uppercase">¿Cuándo caduca? (opcional)</span>
+          <div class="mt-1 flex flex-wrap gap-1.5">${cadDias.map(([d, l]) => `<button type="button" data-cad="${d}" class="px-3 py-1.5 rounded-full text-sm font-semibold border ${(d === '' ? !e.caduca : e.caduca === localDay(d)) ? 'bg-thermo-600 text-white border-thermo-600' : 'bg-white text-gray-700 border-paper-200'}">${l}</button>`).join('')}</div>
+          <input id="pesar-caduca" type="date" value="${escapeHtml(e.caduca || '')}" class="mt-2 px-3 py-2 rounded-xl border border-paper-200 bg-white text-[16px]">
+        </div>`;
+      const body = document.getElementById('pesar-body');
+      body.querySelectorAll('[data-lugar]').forEach(b => b.addEventListener('click', () => { leerPesar(); pesoEdit.lugar = b.dataset.lugar; renderPesar(); }));
+      body.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { leerPesar(); pesoEdit.unit = b.dataset.unit; if (pesoEdit.unit === 'pz') pesoEdit.envase = ''; renderPesar(); }));
+      body.querySelectorAll('[data-envase]').forEach(b => b.addEventListener('click', () => { leerPesar(); pesoEdit.envase = b.dataset.envase; renderPesar(); }));
+      body.querySelectorAll('[data-cad]').forEach(b => b.addEventListener('click', () => { leerPesar(); pesoEdit.caduca = b.dataset.cad === '' ? '' : localDay(Number(b.dataset.cad)); renderPesar(); }));
+      const q = document.getElementById('pesar-qty');
+      if (q) q.addEventListener('input', () => {
+        if (!pesoEdit.envase) return;
+        leerPesar();
+        const pos = q.selectionStart;
+        renderPesar();
+        const q2 = document.getElementById('pesar-qty'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (err) {}
+      });
+      const nuevo = document.getElementById('pesar-nuevo-envase');
+      if (nuevo) nuevo.addEventListener('click', () => { leerPesar(); document.getElementById('envase-form').classList.remove('hidden'); document.getElementById('envase-name').focus(); });
+      document.getElementById('btn-pesar-del').classList.toggle('hidden', !e.id);
+      document.getElementById('pesar-title').textContent = e.id ? 'Actualizar lo que hay' : 'Agregar al refri o la despensa';
+    }
+    function guardarEnvase() {
+      const n = document.getElementById('envase-name').value.trim();
+      const t = parseFloat(document.getElementById('envase-tara').value.replace(',', '.'));
+      if (!n || isNaN(t) || t <= 0) { showToast('Escribe el nombre y lo que pesa vacío', 'error'); return; }
+      state.envases = state.envases || {};
+      const id = uid('env');
+      state.envases[id] = { name: n.slice(0, 40), tara: t, upd: Date.now() };
+      saveState();
+      document.getElementById('envase-form').classList.add('hidden');
+      document.getElementById('envase-name').value = ''; document.getElementById('envase-tara').value = '';
+      leerPesar();
+      pesoEdit.envase = id;
+      renderPesar();
+      showToast('Recipiente guardado');
+    }
+    function guardarPesar() {
+      leerPesar();
+      const e = pesoEdit;
+      const name = String(e.name || '').trim();
+      if (!name) { showToast('Escribe qué es', 'error'); return; }
+      let qty = parseFloat(String(e.qty ?? '').replace(',', '.'));
+      const env = envasesList().find(x => x.id === e.envase);
+      if (!isNaN(qty) && env) qty = Math.max(0, qty - Number(env.tara || 0));
+      const by = (localStorage.getItem(USER_NAME_KEY) || '').trim();
+      const now = Date.now();
+      state.pantry = state.pantry || {};
+      // Si ya existe con el mismo nombre, se actualiza en vez de duplicar
+      const id = e.id || (pantryList().find(p => normTxt(p.name) === normTxt(name)) || {}).id || uid('desp');
+      const prev = state.pantry[id] || {};
+      state.pantry[id] = { ...prev, name: name.slice(0, 60), qty: isNaN(qty) ? null : Math.round(qty * 10) / 10, unit: isNaN(qty) ? '' : e.unit,
+        lugar: e.lugar, caduca: e.caduca || '', by: prev.by || by, at: prev.at || now, upd: now, deleted: false };
+      saveState();
+      closePesar();
+      renderMainRecipe();
+      showToast(`${name}${isNaN(qty) ? '' : ': ' + fmtCant(qty, e.unit)} guardado`);
+    }
+    document.getElementById('btn-pesar-close').addEventListener('click', closePesar);
+    document.getElementById('modal-pesar').addEventListener('click', ev => { if (ev.target.id === 'modal-pesar') closePesar(); });
+    document.getElementById('btn-pesar-save').addEventListener('click', guardarPesar);
+    document.getElementById('btn-envase-save').addEventListener('click', guardarEnvase);
+    document.getElementById('btn-pesar-del').addEventListener('click', () => {
+      if (pesoEdit && pesoEdit.id) { const n = pesoEdit.name; removePantry(pesoEdit.id); closePesar(); renderMainRecipe(); showToast(`${n} ya no está en casa`); }
+    });
+
+    /* ---------- "Ya la cocinamos": descuenta de la despensa ---------- */
+    let ultimoDescuento = null; // { recipeId, antes: { id: copia } , lista: [texto] }
+    function cociné(recipe) {
+      const by = getUserName();
+      const now = Date.now();
+      const tengo = pantryList();
+      const antes = {}, lista = [];
+      itemsDeReceta(recipe).forEach(it => {
+        const p = tengo.find(x => coincide(it.words, x.name));
+        if (!p || !it.cant || p.qty == null || p.qty === '' || !mismaUnidad(it.cant.unit, p.unit)) return;
+        const actual = state.pantry[p.id];
+        if (!antes[p.id]) antes[p.id] = { ...actual };
+        const queda = Math.max(0, Number(actual.qty) - it.cant.qty);
+        state.pantry[p.id] = { ...actual, qty: Math.round(queda * 10) / 10, upd: now, deleted: queda <= 0 };
+        lista.push(`${p.name} −${fmtCant(it.cant.qty, it.cant.unit)}${queda <= 0 ? ' (se acabó)' : ''}`);
+      });
+      state.cocinadas = state.cocinadas || {};
+      const prevCoc = state.cocinadas[recipe.id] ? { ...state.cocinadas[recipe.id] } : null;
+      state.cocinadas[recipe.id] = { at: now, by, upd: now };
+      ultimoDescuento = { recipeId: recipe.id, antes, lista, prevCoc };
+      saveState();
+      renderMainRecipe();
+      showToast(lista.length ? 'Listo, descontado de la despensa' : '¡Buen provecho! Quedó anotado');
+    }
+    function deshacerCociné() {
+      const u = ultimoDescuento;
+      if (!u) return;
+      const now = Date.now();
+      Object.entries(u.antes).forEach(([id, v]) => { state.pantry[id] = { ...v, upd: now }; });
+      state.cocinadas[u.recipeId] = u.prevCoc ? { ...u.prevCoc, upd: now } : { at: 0, upd: now };
+      ultimoDescuento = null;
+      saveState();
+      renderMainRecipe();
+      showToast('Deshecho');
+    }
+    function renderCookedBar(recipe) {
+      const c = (state.cocinadas || {})[recipe.id];
+      const u = ultimoDescuento && ultimoDescuento.recipeId === recipe.id ? ultimoDescuento : null;
+      const cuando = c && c.at ? `Última vez: ${fmtWhen(c.at)}${c.by ? ' · ' + escapeHtml(c.by) : ''}` : '';
+      return `
+        <div class="px-5 sm:px-7 pt-3">
+          ${u ? `
+          <div class="rounded-2xl bg-thermo-50 border border-thermo-500/30 p-3 text-sm text-gray-800">
+            <p class="font-semibold">¡Buen provecho! ${u.lista.length ? 'Descontado de la despensa:' : 'No había nada pesado que descontar.'}</p>
+            ${u.lista.length ? `<p class="text-xs text-gray-600 mt-1">${u.lista.map(escapeHtml).join(' · ')}</p>` : ''}
+            <button type="button" id="btn-cooked-undo" class="mt-2 text-xs font-semibold text-thermo-700 underline">Deshacer</button>
+          </div>` : `
+          <button id="btn-cooked" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-paper-200 text-gray-700 text-sm font-semibold hover:border-thermo-500/60 transition">🍽️ Ya la cocinamos</button>
+          <p class="text-[11px] text-gray-400 text-center mt-1">${cuando || 'Resta de la despensa lo que usó la receta.'}</p>`}
+        </div>`;
+    }
+
     function pantrySection() {
       const tengo = pantryList();
       const res = buscarConLoQueTengo();
       const q = encodeURIComponent(tengo.map(p => p.name).join(' '));
-      const chips = tengo.map(p => `
-              <span class="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-thermo-50 text-thermo-700 text-sm font-semibold border border-thermo-500/30">
-                ${escapeHtml(p.name)}
-                <button type="button" data-pantry-del="${escapeHtml(p.id)}" aria-label="Quitar ${escapeHtml(p.name)}" class="w-6 h-6 rounded-full hover:bg-thermo-500/20 text-thermo-700 leading-none">×</button>
-              </span>`).join('');
+      const chipDe = p => {
+        const cant = p.qty != null && p.qty !== '' ? fmtCant(Number(p.qty), p.unit) : '';
+        const dc = diasPara(p.caduca);
+        const urgente = dc != null && dc <= 3;
+        return `
+              <span class="inline-flex items-center gap-1 pl-1 pr-1 py-1 rounded-full ${urgente ? 'bg-amber-50 border-amber-400/60 text-amber-800' : 'bg-thermo-50 border-thermo-500/30 text-thermo-700'} text-sm font-semibold border">
+                <button type="button" data-pantry-edit="${escapeHtml(p.id)}" class="pl-2 text-left leading-tight">${escapeHtml(p.name)}${cant ? ` <span class="font-normal opacity-80">· ${escapeHtml(cant)}</span>` : ''}${p.caduca ? `<span class="block text-[10px] font-normal ${urgente ? '' : 'opacity-70'}">${escapeHtml(fmtCaduca(p.caduca))}</span>` : ''}</button>
+                <button type="button" data-pantry-del="${escapeHtml(p.id)}" aria-label="Quitar ${escapeHtml(p.name)}" class="w-6 h-6 rounded-full hover:bg-thermo-500/20 leading-none">×</button>
+              </span>`;
+      };
+      const grupos = [...Object.keys(LUGARES), ''].map(k => ({ k, items: tengo.filter(p => (p.lugar || '') === k) })).filter(g => g.items.length);
+      const chips = grupos.map(g => `
+            <div class="mt-3">
+              ${grupos.length > 1 || g.k ? `<h4 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">${g.k ? LUGARES[g.k] : 'Sin lugar'}</h4>` : ''}
+              <div class="flex flex-wrap gap-1.5">${g.items.map(chipDe).join('')}</div>
+            </div>`).join('');
       const fila = x => {
         const pocas = x.faltan.slice(0, 3).map(t => escapeHtml(t)).join(' · ');
         return `
               <button type="button" data-open-recipe="${x.r.id}" class="w-full text-left py-3 border-b border-paper-100 last:border-0">
                 <div class="flex items-start justify-between gap-2">
                   <span class="font-semibold text-gray-900 leading-snug">${escapeHtml(x.r.title || 'Sin título')}</span>
-                  <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${x.faltan.length ? 'bg-paper-100 text-gray-700' : 'bg-thermo-600 text-white'}">${x.faltan.length ? `Te ${x.faltan.length === 1 ? 'falta 1' : `faltan ${x.faltan.length}`}` : '¡Tienes todo!'}</span>
+                  <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${x.faltan.length || x.noAlcanza.length ? 'bg-paper-100 text-gray-700' : 'bg-thermo-600 text-white'}">${x.faltan.length ? `Te ${x.faltan.length === 1 ? 'falta 1' : `faltan ${x.faltan.length}`}` : x.noAlcanza.length ? 'Falta cantidad' : '¡Tienes todo!'}</span>
                 </div>
                 <div class="mt-1 flex flex-wrap gap-1">${x.usa.map(n => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-thermo-50 text-thermo-700">✓ ${escapeHtml(n)}</span>`).join('')}</div>
+                ${x.noAlcanza.length ? `<div class="text-xs text-amber-700 mt-1">No alcanza: ${x.noAlcanza.map(n => `${escapeHtml(n.name)} (tienes ${escapeHtml(n.tienes)}, pide ${escapeHtml(n.pide)})`).join(' · ')}</div>` : ''}
                 ${pocas ? `<div class="text-xs text-gray-500 mt-1 line-clamp-2">Falta: ${pocas}${x.faltan.length > 3 ? ' …' : ''}</div>` : ''}
               </button>`;
       };
       return `
           <section id="pantry-section" class="bg-white rounded-3xl border border-paper-200 notebook-shadow p-5 sm:p-6">
-            <h3 class="text-xl font-bold text-gray-900">¿Qué cocino con lo que tengo?</h3>
-            <p class="text-sm text-gray-500 mt-1">Anota lo que hay en casa y te digo qué recetas de la libreta lo usan.</p>
-            <form id="pantry-form" class="mt-3 flex gap-2">
-              <input id="pantry-input" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ej. pollo, arroz, jitomate"
+            <h3 class="text-xl font-bold text-gray-900">Refri y despensa</h3>
+            <p class="text-sm text-gray-500 mt-1">Pésalo con la Thermomix o solo escribe el nombre. Toca algo para actualizar cuánto queda.</p>
+            <button type="button" id="btn-pesar-open" class="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-thermo-600 text-white font-bold hover:bg-thermo-700 transition">⚖️ Pesar con la Thermomix</button>
+            <form id="pantry-form" class="mt-2 flex gap-2">
+              <input id="pantry-input" type="text" autocomplete="off" enterkeyhint="done" placeholder="Rápido, sin pesar: pollo, arroz, jitomate"
                 class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-paper-200 bg-paper-50 text-[16px] focus:outline-none focus:ring-2 focus:ring-thermo-500/40">
-              <button type="submit" class="px-4 py-2.5 rounded-xl bg-thermo-600 text-white text-sm font-semibold hover:bg-thermo-700 transition">Agregar</button>
+              <button type="submit" class="px-4 py-2.5 rounded-xl border border-thermo-500/50 text-thermo-700 text-sm font-semibold hover:bg-thermo-50 transition">Agregar</button>
             </form>
             ${tengo.length ? `
-            <div class="mt-3 flex flex-wrap gap-1.5">${chips}</div>
+            ${chips}
             <div class="mt-4">
               <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-1">${res.length ? `${res.length} ${res.length === 1 ? 'receta usa' : 'recetas usan'} lo que tienes` : 'Ninguna receta de la libreta usa estos ingredientes'}</h4>
               ${res.map(fila).join('')}
@@ -1787,6 +2156,9 @@
         const again = document.getElementById('pantry-input');
         if (again) again.focus({ preventScroll: true });
       });
+      const po = document.getElementById('btn-pesar-open');
+      if (po) po.addEventListener('click', () => openPesar(null, (document.getElementById('pantry-input') || {}).value || ''));
+      mainEl.querySelectorAll('[data-pantry-edit]').forEach(b => b.addEventListener('click', () => openPesar(b.getAttribute('data-pantry-edit'))));
       mainEl.querySelectorAll('[data-pantry-del]').forEach(b => b.addEventListener('click', () => {
         removePantry(b.getAttribute('data-pantry-del'));
         renderMainRecipe();
@@ -1818,6 +2190,7 @@
               <div class="rounded-2xl bg-paper-50 border border-paper-200 p-3 text-center"><div class="text-xl font-bold ${listas ? 'text-thermo-700' : 'text-gray-900'}">${listas}</div><div class="text-[11px] text-gray-500">listas para cocinar</div></div>
             </div>
           </section>
+          ${sugerenciasSection()}
           ${pantrySection()}
           ${cal ? calendarSection(cal) : ''}
           ${proximas.length ? `
@@ -1891,6 +2264,7 @@
           </button>
           <article class="bg-white rounded-3xl border border-paper-200 notebook-shadow overflow-hidden">
             ${renderReadyBar(recipe)}
+            ${renderCookedBar(recipe)}
             ${renderTranslationNote(recipe)}
             <!-- Cabecera de la receta -->
             <div class="p-5 sm:p-7 border-b border-paper-200 bg-gradient-to-b from-paper-50/90 to-white">
